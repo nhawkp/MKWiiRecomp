@@ -9,13 +9,13 @@ $imgui = Join-Path $deps 'imgui'
 $toolchain = Join-Path $PayloadRoot 'Toolkit/llvm-mingw'
 $cxx = Join-Path $toolchain 'bin/x86_64-w64-mingw32-clang++.exe'
 # Use only headers and toolchain files from the verified game-independent payload.
-$sdl = Get-ChildItem -Path $deps -Recurse -File -Filter SDL_events.h |
-    Where-Object { $_.Directory.Name -eq 'SDL3' } | Select-Object -First 1
-$toml = Get-ChildItem -Path $deps -Recurse -File -Filter toml.hpp |
-    Where-Object { $_.Directory.Name -eq 'include' } | Select-Object -First 1
-if (!$sdl -or !$toml) { throw 'The pinned toolkit is missing the host SDL3 or TOML headers.' }
+$sdl = Join-Path $deps 'SDL/include'
+$toml = Join-Path $runtime 'third_party/toml11'
+foreach ($header in @("$sdl/SDL3/SDL_events.h", "$toml/toml.hpp")) {
+    if (!(Test-Path -LiteralPath $header -PathType Leaf)) { throw "Missing host header in the pinned toolkit: $header" }
+}
 $includes = @("$runtime/include", "$runtime/src", $workspace, "$workspace/aurora-main/include",
-    $imgui, $sdl.Directory.Parent.FullName, $toml.Directory.FullName) | ForEach-Object { "-I$_" }
+    $imgui, $sdl, $toml) | ForEach-Object { "-I$_" }
 $envPath = $env:PATH
 try {
     $env:PATH = "$toolchain/bin;$toolchain/x86_64-w64-mingw32/bin;$envPath"
