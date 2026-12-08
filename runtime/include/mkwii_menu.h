@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 namespace MKWiiMenu {
@@ -50,7 +51,17 @@ inline constexpr std::array<std::pair<const char*, Page>, 3> Sections{{
     {"Graphics", Page::Graphics}, {"Audio", Page::Audio}, {"Controls", Page::Controls}
 }};
 
-inline void Brand(float side, ImFont* titleFont, bool compact) {
+inline void SetNextStatusWindowPos(const State& menu, ImGuiDir side) {
+    const ImGuiViewport* view = ImGui::GetMainViewport();
+    constexpr float inset = 10.0f;
+    const bool right = side == ImGuiDir_Right;
+    const bool bottom = menu.visible && !menu.title;
+    ImGui::SetNextWindowPos(ImVec2(view->Pos.x + (right ? view->Size.x - inset : inset),
+                                  view->Pos.y + (bottom ? view->Size.y - inset : inset)),
+                            ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
+}
+
+inline void Brand(float side, ImFont* titleFont) {
     const ImVec2 p = ImGui::GetCursorScreenPos();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     auto v = [&](float x, float y) { return ImVec2(p.x + x * side, p.y + y * side); };
@@ -64,10 +75,13 @@ inline void Brand(float side, ImFont* titleFont, bool compact) {
     draw->AddQuadFilled(v(.60f,.41f), v(.72f,.28f), v(.85f,.28f), v(.88f,.41f), amber);
     ImGui::Dummy(ImVec2(side, side));
     ImGui::SameLine();
-    ImGui::PushFont(titleFont && !compact ? titleFont : ImGui::GetFont());
+    constexpr const char* name = "MKWiiRecomp";
+    ImGui::PushFont(titleFont ? titleFont : ImGui::GetFont());
+    const bool headingFits = ImGui::CalcTextSize(name).x <= ImGui::GetContentRegionAvail().x;
+    if (!headingFits) ImGui::PopFont();
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("MKWiiRecomp");
-    ImGui::PopFont();
+    ImGui::TextUnformatted(name);
+    if (headingFits) ImGui::PopFont();
 }
 
 template<class Quit>
@@ -117,7 +131,8 @@ void Draw(State& menu, ImFont* bodyFont, ImFont* titleFont, Settings settings, Q
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(22, 107, 113, 218));
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(17, 130, 125, 226));
     ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(255, 183, 67, 255));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(margin, margin * .84f));
+    // ImGui truncates constrained window sizes before comparing their scroll extents.
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(margin), std::round(margin * .84f)));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f * scale);
     float bottom = origin.y;
@@ -131,7 +146,7 @@ void Draw(State& menu, ImFont* bodyFont, ImFont* titleFont, Settings settings, Q
         if (ImGui::Begin(title ? "##MKWiiTitleRail" : "##MKWiiPlayBar", nullptr,
                          fixed | ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::SetWindowFontScale(scale);
-            Brand(line * (title ? 1.92f : 1.65f), titleFont, navWidth < 250.0f * scale);
+            Brand(line * (title ? 1.92f : 1.65f), titleFont);
             if (oneLine) ImGui::SameLine(0, margin * 1.4f);
             else { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
             Choices(menu, !title, focus && home, quit);

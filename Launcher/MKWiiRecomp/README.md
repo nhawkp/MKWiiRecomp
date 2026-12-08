@@ -24,7 +24,13 @@ From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64
 
 ## Race and save acceptance test
 
-Use a fresh Windows 10/11 x64 system with a supported GPU, neither Dolphin nor Wheel Wizard installed, and an empty extraction folder. The test must use the real game on the user's PC. From the source tree, run `./Test-OfflineRace.ps1 -AppDirectory '<extracted folder>'`. It launches setup, checks the resulting NTSC-U save, and reopens the same executable with no arguments. Record a Time Trials result on Luigi Circuit and confirm the game shows the same time after relaunch. The script records a pass only after the two times match and it sees a valid save header on both runs. A new settings file or an automated CPU demonstration race alone cannot establish that the game reloaded the record.
+On a fresh Windows 10/11 x64 PC with a supported GPU and neither Dolphin nor Wheel Wizard installed, extract the ZIP into an empty writable folder. Before opening the game, open PowerShell in that folder and run the included test.
+
+```powershell
+.\Tools\Test-OfflineRace.ps1 -AppDirectory .
+```
+
+Choose your own RMCE01 disc, finish a Luigi Circuit Time Trial, note the time, and exit the game. The script checks the private save and relaunches the same executable. Open the same license and read the best time back from the game. The test compares the two times, checks the save headers, and verifies that the second launch reused the original build. It writes the result under `OfflineData\LauncherLogs`.
 
 ## Source and credits
 

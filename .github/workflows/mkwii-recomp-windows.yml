@@ -38,6 +38,7 @@ jobs:
           $testRoot = Join-Path $env:RUNNER_TEMP 'Offline player test'
           Expand-Archive -LiteralPath 'Launcher/MKWiiRecomp/dist/MKWiiRecomp-win-x64.zip' -DestinationPath $testRoot
           $app = Join-Path $testRoot 'MKWiiRecomp.exe'
+          if (!(Test-Path -LiteralPath (Join-Path $testRoot 'Tools/Test-OfflineRace.ps1') -PathType Leaf)) { throw 'The clean-PC acceptance script is missing from the ZIP.' }
           $play = Start-Process -FilePath $app -ArgumentList '--play' -Wait -PassThru
           if ($play.ExitCode -eq 0 -or (Test-Path (Join-Path $testRoot 'OfflineData'))) { throw 'An empty --play launch should exit without starting setup.' }
           $bad = Join-Path $testRoot 'invalid disc.wbfs'

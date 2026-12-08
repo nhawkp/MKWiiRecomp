@@ -7,6 +7,8 @@
 namespace {
 MKWiiMenu::State menu;
 bool quitRequested = false;
+ImFont* bodyFont = nullptr;
+ImFont* titleFont = nullptr;
 
 void Check(bool condition, const char* message) {
     if (!condition) {
@@ -18,9 +20,14 @@ void Check(bool condition, const char* message) {
 void Frames(int count = 3) {
     for (int i = 0; i < count; ++i) {
         ImGui::NewFrame();
-        MKWiiMenu::Draw(menu, nullptr, nullptr, [](MKWiiMenu::Page) {
+        MKWiiMenu::Draw(menu, bodyFont, titleFont, [](MKWiiMenu::Page) {
             ImGui::Button("Synthetic setting");
         }, [] { quitRequested = true; });
+        MKWiiMenu::SetNextStatusWindowPos(menu, ImGuiDir_Right);
+        if (ImGui::Begin("##TestFPS", nullptr, ImGuiWindowFlags_NoDecoration |
+                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs))
+            ImGui::TextUnformatted("FPS: 60.0");
+        ImGui::End();
         ImGui::Render();
     }
 }
@@ -49,11 +56,17 @@ int main() {
     io.DeltaTime = 1.0f / 60.0f;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+    io.Fonts->AddFontDefault();
+    ImFontConfig fontConfig;
+    fontConfig.SizePixels = 18.0f;
+    bodyFont = io.Fonts->AddFontDefault(&fontConfig);
+    fontConfig.SizePixels = 26.0f;
+    titleFont = io.Fonts->AddFontDefault(&fontConfig);
     unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     io.AddFocusEvent(true);
-    for (auto size : {ImVec2(854, 480), ImVec2(1920, 1080), ImVec2(480, 320)}) {
+    for (auto size : {ImVec2(854, 480), ImVec2(1280, 720), ImVec2(1920, 1080), ImVec2(480, 320)}) {
         io.DisplaySize = size;
         menu.Start(MKWiiMenu::Launch::Title);
         Frames(6);
@@ -61,6 +74,7 @@ int main() {
         Check(rail->Pos.x < size.x * .10f && rail->Pos.x + rail->Size.x <= size.x * .53f,
               "Title rail must leave the right side clear");
         Check(rail->Pos.y >= 0 && rail->Pos.y + rail->Size.y <= size.y + 1, "Title rail overflow");
+        Check(!rail->ScrollbarY, "The complete title menu should fit without a scrollbar");
         Check(menu.passThrough, "Ordinary launch should allow the first game confirm");
         bool translucent = false;
         for (const auto& vertex : rail->DrawList->VtxBuffer) {
@@ -74,6 +88,10 @@ int main() {
         auto* bar = Visible("##MKWiiPlayBar");
         Check(bar->Pos.y < size.y * .12f && bar->Size.y < size.y * .33f, "Toolbar must stay at the top");
         Check(bar->Pos.x + bar->Size.x <= size.x + 1, "Toolbar overflow");
+        Check(!bar->ScrollbarY, "The complete toolbar should fit without a scrollbar");
+        auto* fps = Visible("##TestFPS");
+        Check(fps->Pos.y >= bar->Pos.y + bar->Size.y && fps->Pos.y + fps->Size.y <= size.y,
+              "The frame counter must remain visible outside the toolbar");
         menu.Open(MKWiiMenu::Page::Controls);
         Frames();
         auto* pane = Visible("##MKWiiSettings");
@@ -84,7 +102,13 @@ int main() {
         menu.Back();
         Check(!menu.visible, "Back from the toolbar resumes play");
         Frames();
+        Check(Visible("##TestFPS")->Pos.y < size.y * .1f, "Resume must return the counter to the top");
     }
+
+    io.DisplaySize = {480, 180};
+    menu.Start(MKWiiMenu::Launch::Title);
+    Frames(6);
+    Check(Visible("##MKWiiTitleRail")->ScrollbarY, "Short windows must still scroll to reach Quit");
 
     io.DisplaySize = {854, 480};
     menu.Start(MKWiiMenu::Launch::Settings);
@@ -111,5 +135,5 @@ int main() {
     menu.Start(MKWiiMenu::Launch::Direct);
     Check(!menu.visible && !menu.title && !menu.passThrough, "Direct launch must skip the title rail");
     ImGui::DestroyContext();
-    std::puts("Verified title transparency, three viewport layouts, mouse, keyboard and simulated gamepad navigation.");
+    std::puts("Verified title transparency, four viewport layouts, mouse, keyboard and simulated gamepad navigation.");
 }

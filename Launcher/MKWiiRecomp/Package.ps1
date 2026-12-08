@@ -99,6 +99,7 @@ try {
     $licenses = [IO.Directory]::CreateDirectory((Join-Path $bundle 'Licenses')).FullName
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD-PARTY-NOTICES.md') -Destination $licenses
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $bundle
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Test-OfflineRace.ps1') -Destination $tools
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
     $archive = [IO.Compression.ZipFile]::OpenRead($zip)
     try {

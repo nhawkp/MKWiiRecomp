@@ -1708,10 +1708,7 @@ void DrawFpsOverlay() {
         return;
     }
 
-    const ImGuiIO& io = ImGui::GetIO();
-    constexpr float kMargin = 10.0f;
-    const float top = kMargin;
-    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - kMargin, top), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    MKWiiMenu::SetNextStatusWindowPos(g_menu, ImGuiDir_Right);
     ImGui::SetNextWindowBgAlpha(0.55f);
     constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_AlwaysAutoResize |
                                          ImGuiWindowFlags_NoDecoration |
@@ -1765,9 +1762,7 @@ void DrawShaderCompilationStatus() {
         return;
     }
 
-    constexpr float kMargin = 10.0f;
-    const float top = kMargin;
-    ImGui::SetNextWindowPos(ImVec2(kMargin, top), ImGuiCond_Always);
+    MKWiiMenu::SetNextStatusWindowPos(g_menu, ImGuiDir_Left);
     ImGui::SetNextWindowBgAlpha(0.55f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(7.0f, 4.0f));
     constexpr ImGuiWindowFlags kFlags = ImGuiWindowFlags_AlwaysAutoResize |
