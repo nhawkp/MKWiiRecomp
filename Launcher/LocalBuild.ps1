@@ -162,12 +162,25 @@ foreach ($pair in @($TranslationFingerprintsByRelease -split ';')) {
 # (the real RAM guard, capping concurrent clang compiles of memory-hungry translated TUs via the Ninja
 # MKW_TRANSLATED_COMPILE_JOBS pool), and $globalJobs (Ninja's overall parallelism for everything else).
 # An explicit -Parallel pins all three.
-$memoryGiB = [math]::Max(1, [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB))
+# Memory only sizes the translated compile pool. Restricted desktops can deny CIM.
+# Use the Windows memory API in that case; one worker is safe if neither is available.
+
 if ($Parallel -gt 0) {
     $translatorThreads = $Parallel
     $translatedJobs = $Parallel
     $globalJobs = $Parallel
 } else {
+    try {
+        $memoryBytes = (Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory
+    } catch {
+        try {
+            Add-Type -AssemblyName Microsoft.VisualBasic -ErrorAction Stop
+            $memoryBytes = [Microsoft.VisualBasic.Devices.ComputerInfo]::new().TotalPhysicalMemory
+        } catch {
+            $memoryBytes = 2GB
+        }
+    }
+    $memoryGiB = [math]::Max(1, [math]::Floor($memoryBytes / 1GB))
     $translatorThreads = [math]::Max(1, [math]::Min([Environment]::ProcessorCount, 16))
     # A translated TU peaks around 0.26 GB in clang; 0.5 GiB each after a 2 GiB reserve.
     $translatedJobs = [math]::Max(1, [math]::Min([Environment]::ProcessorCount,

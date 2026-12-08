@@ -1,0 +1,40 @@
+name: MKWiiRecomp for Windows
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Launcher/MKWiiRecomp/**'
+      - 'Launcher/LocalBuild.ps1'
+      - 'Launcher/WiiCompiled.Setup.Common/**'
+      - '.github/workflows/mkwii-recomp-windows.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build the player package
+        shell: pwsh
+        run: ./Launcher/MKWiiRecomp/Package.ps1
+      - name: Exercise the packaged executable with no game data
+        shell: pwsh
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP 'Offline player test'
+          Expand-Archive -LiteralPath 'Launcher/MKWiiRecomp/dist/MKWiiRecomp-win-x64.zip' -DestinationPath $testRoot
+          $app = Join-Path $testRoot 'MKWiiRecomp.exe'
+          $play = Start-Process -FilePath $app -ArgumentList '--play' -Wait -PassThru
+          if ($play.ExitCode -eq 0 -or (Test-Path (Join-Path $testRoot 'OfflineData'))) { throw 'An empty --play launch should exit without starting setup.' }
+          $bad = Join-Path $testRoot 'invalid disc.wbfs'
+          [IO.File]::WriteAllBytes($bad, [byte[]](1,2,3,4))
+          $stderr = Join-Path $testRoot 'invalid-disc-error.txt'
+          $invalid = Start-Process -FilePath $app -ArgumentList ('--install "' + $bad + '"') -Wait -PassThru -RedirectStandardError $stderr
+          if ($invalid.ExitCode -eq 0 -or (Get-Content -LiteralPath $stderr -Raw) -notmatch 'Could not read the disc image') { throw 'The real disc reader did not report the invalid image.' }
+          if (!(Test-Path (Join-Path $testRoot 'OfflineData\portable.txt')) -or (Test-Path (Join-Path $testRoot 'OfflineData\Install\Base\WiiCompiled.exe'))) { throw 'Invalid input was published or portable isolation was missing.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MKWiiRecomp-win-x64
+          path: Launcher/MKWiiRecomp/dist/MKWiiRecomp-win-x64.zip

@@ -1,0 +1,23 @@
+# MKWiiRecomp for Windows
+
+Extract the complete Windows x64 ZIP into a writable folder with about 20 GB free during setup. Run `MKWiiRecomp.exe` and choose your own clean NTSC-U (`RMCE01`) Mario Kart Wii image. ISO, GCM, GCZ, CISO, WBFS, WIA and RVZ are supported. Setup validates the disc ID and uses the included WiiCompiled 0.9.6 toolchain to extract, translate and compile the base game locally. The game starts after a successful build. Subsequent launches use that build, even with the original image disconnected.
+
+## Launch from any front end
+
+Double-click `MKWiiRecomp.exe` or point your front end at that same executable. No arguments are needed. The first run opens setup. Later runs start the game immediately, and the launcher stays running until the game exits.
+
+In LaunchBox or Big Box, add the executable as a Windows game with the emulator option turned off. A cabinet can optionally pass `--play` to exit with an error if setup is incomplete. Any front end can use this switch.
+
+## Saves and troubleshooting
+
+The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.
+
+## Build the Windows package
+
+From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64 environment, run `./Package.ps1`. The script downloads the pinned upstream setup, verifies its SHA-256, bundles the disc reader and its runtimes from that release, and creates `dist\MKWiiRecomp-win-x64.zip`. To reuse a downloaded copy, run `./Package.ps1 -SetupFile 'F:\Downloads\WiiCompiled-Setup.exe'`. Only the packaging machine needs the SDK. Disc images, extracted game assets, native game executables generated from a disc, and user profiles do not belong in the distribution.
+
+## Race and save acceptance test
+
+Use a fresh Windows 10/11 x64 system with a supported GPU, neither Dolphin nor Wheel Wizard installed, and an empty extraction folder. The test must use the real game on the user's PC. From the source tree, run `./Test-OfflineRace.ps1 -AppDirectory '<extracted folder>'`. It launches setup, checks the resulting NTSC-U save, and reopens the same executable with no arguments. Record a Time Trials result on Luigi Circuit and confirm the game shows the same time after relaunch. The script records a pass only after the two times match and it sees a valid save header on both runs. A new settings file or an automated CPU demonstration race alone cannot establish that the game reloaded the record.
+
+[Upstream WiiCompiled 0.9.6 release](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)

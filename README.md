@@ -1,3 +1,9 @@
+# MKWiiRecomp for Windows
+
+Extract the MKWiiRecomp Windows ZIP to a writable folder and open `MKWiiRecomp.exe`. Choose your own North American Mario Kart Wii disc image (`RMCE01`) on the first run. The app builds the base game on your PC and keeps its saves in a private offline profile. Open the same executable again to play, or add it to your preferred game launcher with no arguments.
+
+[Windows launcher, packaging, and playtest instructions](Launcher/MKWiiRecomp/README.md)
+
 <img width="4190" height="1232" alt="wiicomplogofinalfinalfinalev2MADEBY_INKWRECK_plzcredit" src="https://github.com/user-attachments/assets/df7a3f2e-5336-479a-b4c0-968dd578726d" />
 
 # WiiCompiled
@@ -135,8 +141,8 @@ Mac. On a first run it may ask macOS to install Xcode Command Line Tools; comple
 then open Setup again. When the build completes, Setup asks for administrator approval once to install
 `WiiCompiled.app` (and, if selected, `RetroRewind.app`) in `/Applications`.
 
-Setup opens Terminal while it works, so the extraction and build progress—and any error that needs
-reporting—remain visible.
+Setup opens Terminal while it works, so the extraction and build progress-and any error that needs
+reporting-remain visible.
 
 > [!CAUTION]
 > Only take builds from this repository's
