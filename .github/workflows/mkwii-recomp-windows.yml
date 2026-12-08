@@ -31,7 +31,7 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Build the player package
         shell: pwsh
-        run: ./Launcher/MKWiiRecomp/Package.ps1
+        run: ./Launcher/MKWiiRecomp/Package.ps1 -TestNativeMenu
       - name: Exercise the packaged executable with no game data
         shell: pwsh
         run: |

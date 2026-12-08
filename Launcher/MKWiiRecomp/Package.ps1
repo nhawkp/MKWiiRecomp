@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$SetupFile,
+    [switch]$TestNativeMenu,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'dist')
 )
 $ErrorActionPreference = 'Stop'
@@ -86,6 +87,9 @@ try {
     }
     Copy-DiscToolAndLicenses $upstream $stage $bundle
     & (Join-Path $PSScriptRoot 'Build-OfflineToolkit.ps1') -UpstreamSetup $upstream -OutputFile $backend -ScratchDirectory $stage -PayloadZip (Join-Path $stage 'upstream-payload.zip') -SourceRoot $repo
+    if ($TestNativeMenu) {
+        & (Join-Path $PSScriptRoot 'Test-NativeMenu.ps1') -PayloadRoot (Join-Path $stage 'payload-tree') -OutputDirectory $stage
+    }
     $backendHash = (Get-FileHash -LiteralPath $backend -Algorithm SHA256).Hash
     $published = Join-Path $stage 'publish'
     $project = Join-Path $PSScriptRoot 'MKWiiRecomp.csproj'
