@@ -85,7 +85,7 @@ try {
         throw 'The upstream setup failed its pinned SHA-256 check.'
     }
     Copy-DiscToolAndLicenses $upstream $stage $bundle
-    & (Join-Path $PSScriptRoot 'Build-OfflineToolkit.ps1') -UpstreamSetup $upstream -OutputFile $backend -ScratchDirectory $stage -PayloadZip (Join-Path $stage 'upstream-payload.zip') -BuildScript (Join-Path $repo 'Launcher\LocalBuild.ps1')
+    & (Join-Path $PSScriptRoot 'Build-OfflineToolkit.ps1') -UpstreamSetup $upstream -OutputFile $backend -ScratchDirectory $stage -PayloadZip (Join-Path $stage 'upstream-payload.zip') -SourceRoot $repo
     $backendHash = (Get-FileHash -LiteralPath $backend -Algorithm SHA256).Hash
     $published = Join-Path $stage 'publish'
     $project = Join-Path $PSScriptRoot 'MKWiiRecomp.csproj'
@@ -96,6 +96,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD-PARTY-NOTICES.md') -Destination $licenses
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.md') -Destination $bundle
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        & (Join-Path $PSScriptRoot 'Test-DistributionContents.ps1') -Entries @($archive.Entries.FullName)
+    } finally { $archive.Dispose() }
     if ([IO.File]::Exists($final)) { [IO.File]::Replace($zip, $final, $null) }
     else { [IO.File]::Move($zip, $final) }
     Get-Item -LiteralPath $final

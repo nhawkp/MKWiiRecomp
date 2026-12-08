@@ -49,7 +49,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         var nod = Path.Combine(Tools, "Disc", "nodtool.exe");
         if (!File.Exists(setup) || !File.Exists(nod))
             throw new FileNotFoundException("The setup tools are missing. Extract the complete Windows ZIP alongside the launcher.");
-        progress.Report(new(0, "Checking the setup package."));
+        progress.Report(new(0, "Checking the setup package…"));
         await using (var input = File.OpenRead(setup))
         {
             var hash = await SHA256.HashDataAsync(input, token).ConfigureAwait(false);
@@ -57,7 +57,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
                 throw new InvalidDataException("The build tools do not match this version of MKWiiRecomp. Extract the complete Windows ZIP into a fresh folder.");
         }
 
-        progress.Report(new(0, "Reading the disc ID."));
+        progress.Report(new(0, "Reading the disc ID…"));
         var info = new StringBuilder();
         var detail = new StringBuilder();
         int code = await RunAsync(nod, ["info", disc], Path.GetDirectoryName(nod)!, line =>
@@ -83,7 +83,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
             {
                 case "progress":
                     progress.Report(new(Math.Clamp(obj.GetProperty("percent").GetInt32(), 0, 99),
-                        obj.GetProperty("message").GetString() ?? "Building."));
+                        obj.GetProperty("message").GetString() ?? "Building…"));
                     break;
                 case "result":
                     succeeded = obj.GetProperty("success").GetBoolean();
@@ -115,26 +115,44 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         progress.Report(new(100, "Ready to play."));
     }
 
-    public async Task<int> PlayAsync(RunLog log)
+    public async Task<int> PlayAsync(RunLog log, bool openMenu)
     {
         profile.CheckIsolation();
         if (!profile.BaseIsInstalled()) throw OfflineProfile.SetupRequired();
+        // Keep the upstream relocation and integrity checks before starting our named product.
+        string? status = null, checkDetail = null;
+        int check = await RunAsync(profile.Helper, ["--check-products", "--install-dir", profile.Install, "--progress-json"],
+            profile.Install, line =>
+            {
+                log.Write(line);
+                using var message = JsonDocument.Parse(line);
+                if (message.RootElement.GetProperty("type").GetString() != "products") return;
+                var product = message.RootElement.GetProperty("base");
+                status = product.GetProperty("status").GetString();
+                checkDetail = product.GetProperty("detail").GetString();
+            }, log.Write, false, CancellationToken.None).ConfigureAwait(false);
+        if (check is not (0 or 2))
+            throw new InvalidDataException($"The installed game could not be checked. See {log.FileName}");
+        if (status != "current")
+            throw new InvalidDataException($"The game needs repair. {checkDetail} Run MKWiiRecomp.exe --setup.");
+        profile.CheckIsolation();
+        log.Write($"Starting {profile.NativeGame} with private NAND {profile.Nand}.");
         var detail = new Queue<string>();
-        int code = await RunAsync(profile.Helper, ["--launch-base"], profile.Install, log.Write, line =>
+        int code = await RunAsync(profile.NativeGame, [], Path.GetDirectoryName(profile.NativeGame)!, log.Write, line =>
         {
             log.Write(line);
             if (detail.Count == 5) detail.Dequeue();
             detail.Enqueue(line);
-        }, false, CancellationToken.None).ConfigureAwait(false);
+        }, false, CancellationToken.None, openMenu).ConfigureAwait(false);
         if (code != 0)
-            throw new InvalidOperationException($"WiiCompiled exited with code {code}.\n{Tail(string.Join("\n", detail))}\n\nGame logs: {profile.RuntimeLogs}\nLauncher log: {log.FileName}\n\nFor a damaged build, run the launcher with --setup to rebuild using the same private NAND.");
+            throw new InvalidOperationException($"MKWiiRecomp exited with code {code}.\n{Tail(string.Join("\n", detail))}\n\nGame logs: {profile.RuntimeLogs}\nLauncher log: {log.FileName}\n\nFor a damaged build, run the launcher with --setup to rebuild using the same private NAND.");
         return code;
     }
 
     private static string Tail(string text) => text.Length > 800 ? text[^800..].Trim() : text.Trim();
 
     private async Task<int> RunAsync(string file, string[] args, string directory, Action<string> stdout,
-        Action<string> stderr, bool cooperative, CancellationToken token)
+        Action<string> stderr, bool cooperative, CancellationToken token, bool openMenu = false)
     {
         token.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(file)
@@ -146,6 +164,8 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         start.Environment["TMP"] = start.Environment["TEMP"] = profile.Temp;
         start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(profile.Temp, "DotNetBundles");
         start.Environment.Remove("MKWCOMPILED_CANCEL_EVENT");
+        if (openMenu) start.Environment["MKWIIRECOMP_OPEN_MENU"] = "1";
+        else start.Environment.Remove("MKWIIRECOMP_OPEN_MENU");
         if (cooperative)
         {
             // LocalBuild.ps1 runs in Windows PowerShell 5.1 even when a PowerShell 7

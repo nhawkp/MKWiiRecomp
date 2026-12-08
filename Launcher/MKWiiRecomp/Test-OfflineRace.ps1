@@ -7,7 +7,7 @@ $app = (Resolve-Path -LiteralPath $AppDirectory).Path
 $exe = Join-Path $app 'MKWiiRecomp.exe'
 $profile = Join-Path $app 'OfflineData'
 $save = Join-Path $profile 'UserData\NAND\title\00010004\524d4345\data\rksys.dat'
-$native = Join-Path $profile 'Install\Base\WiiCompiled.exe'
+$native = Join-Path $profile 'Install\Base\MKWiiRecomp.exe'
 
 function Read-Record([string]$message) {
     $value = (Read-Host $message).Trim()

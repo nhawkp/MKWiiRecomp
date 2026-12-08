@@ -9,7 +9,7 @@ internal sealed class SetupWindow : Form
     private readonly Label state = new() { AutoSize = true, Dock = DockStyle.Fill };
     private readonly ProgressBar progress = new() { Dock = DockStyle.Fill, Height = 18 };
     private readonly TextBox detail = new() { ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill };
-    private readonly Button choose = new() { Text = "Choose disc.", AutoSize = true };
+    private readonly Button choose = new() { Text = "Choose disc…", AutoSize = true };
     private readonly Button cancel = new() { Text = "Cancel build", AutoSize = true, Enabled = false };
     private readonly Button openLog = new() { Text = "Open log", AutoSize = true, Enabled = false };
     private CancellationTokenSource? active;
@@ -22,6 +22,7 @@ internal sealed class SetupWindow : Form
         this.profile = profile;
         this.engine = engine;
         Text = "MKWiiRecomp";
+        Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(620, 320);
@@ -30,9 +31,11 @@ internal sealed class SetupWindow : Form
         grid.ColumnStyles.Add(new(SizeType.Percent, 100));
         foreach (var row in new[] { SizeType.AutoSize, SizeType.AutoSize, SizeType.AutoSize, SizeType.Absolute, SizeType.Percent, SizeType.AutoSize })
             grid.RowStyles.Add(new(row, row == SizeType.Percent ? 100 : row == SizeType.Absolute ? 26 : 0));
-        grid.Controls.Add(new Label { Text = "Build Mario Kart Wii", Font = new Font(Font.FontFamily, 17, FontStyle.Bold), AutoSize = true }, 0, 0);
+        grid.Controls.Add(new Label { Text = profile.HasLegacyBuild ? "Update MKWiiRecomp" : "Set up MKWiiRecomp",
+            Font = new Font(Font.FontFamily, 17, FontStyle.Bold), AutoSize = true }, 0, 0);
         grid.Controls.Add(new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 4, 3, 14),
-            Text = "Choose your NTSC-U disc (RMCE01). Allow about 20 GB on this drive for the one-time local build." }, 0, 1);
+            Text = profile.HasLegacyBuild ? "Choose your NTSC-U disc once to update the native game and keep your existing saves."
+                : "Choose your NTSC-U Mario Kart Wii disc (RMCE01). Allow about 20 GB on this drive for the one-time local build." }, 0, 1);
         state.Text = "Waiting for a disc image";
         grid.Controls.Add(state, 0, 2);
         grid.Controls.Add(progress, 0, 3);
@@ -64,7 +67,7 @@ internal sealed class SetupWindow : Form
     {
         if (active == null) return;
         cancel.Enabled = false;
-        state.Text = "Cancelling and closing the build tools.";
+        state.Text = "Cancelling and closing the build tools…";
         active.Cancel();
     }
 

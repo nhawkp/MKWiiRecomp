@@ -18,6 +18,8 @@ internal sealed class OfflineProfile : IDisposable
     public string RuntimeLogs => Path.Combine(UserData, "Logs");
     public string Helper => Path.Combine(Install, "WiiCompiled-Setup.exe");
     private string Base => Path.Combine(Install, "Base");
+    public string NativeGame => Path.Combine(Base, "MKWiiRecomp.exe");
+    public bool HasLegacyBuild => File.Exists(Path.Combine(Base, "WiiCompiled.exe")) && !File.Exists(NativeGame);
     private string Sys => Path.Combine(Install, "GameAssets", "DATA", "sys");
 
     public OfflineProfile(string appDirectory, bool allowCreate)
@@ -108,7 +110,7 @@ internal sealed class OfflineProfile : IDisposable
     public bool BaseIsInstalled()
     {
         if (!File.Exists(Helper) || !File.Exists(Path.Combine(Install, "install-state.json")) ||
-            !File.Exists(Path.Combine(Base, "WiiCompiled.exe")) || !File.Exists(Path.Combine(Sys, "fst.bin"))) return false;
+            !File.Exists(NativeGame) || !File.Exists(Path.Combine(Sys, "fst.bin"))) return false;
         var boot = Path.Combine(Sys, "boot.bin");
         if (!File.Exists(boot)) return false;
         using var input = File.OpenRead(boot);

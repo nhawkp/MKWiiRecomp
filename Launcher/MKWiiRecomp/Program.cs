@@ -6,14 +6,15 @@ internal static class Program
     private static int Main(string[] args)
     {
         bool playOnly = args is ["--play"];
+        bool openMenu = args is ["--menu"];
         bool forceSetup = args is ["--setup"];
         bool installOnly = args is ["--install", _];
         string? currentLog = null;
         try
         {
             ApplicationConfiguration.Initialize();
-            if (args.Length != 0 && !playOnly && !forceSetup && !installOnly)
-                throw new ArgumentException("Open MKWiiRecomp.exe for setup or play. Use --play to require an existing build, --setup to rebuild, or --install followed by a disc path for unattended setup.");
+            if (args.Length != 0 && !playOnly && !openMenu && !forceSetup && !installOnly)
+                throw new ArgumentException("Open MKWiiRecomp.exe for setup or play. Use --menu for game settings, --play to require an existing build, --setup to rebuild, or --install followed by a disc path for unattended setup.");
             var folder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
             using var profile = new OfflineProfile(folder, allowCreate: !playOnly);
             var engine = new LocalBuild(profile, folder);
@@ -34,7 +35,7 @@ internal static class Program
             }
             using var gameLog = new RunLog(profile, "play");
             currentLog = gameLog.FileName;
-            return engine.PlayAsync(gameLog).GetAwaiter().GetResult();
+            return engine.PlayAsync(gameLog, openMenu).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

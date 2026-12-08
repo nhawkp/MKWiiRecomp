@@ -1,58 +1,15 @@
-# Contributing to WiiCompiled
+# Contributing to MKWiiRecomp
 
-Thanks for wanting to help! A few ground rules
+MKWiiRecomp is maintained independently from WiiCompiled. Send changes for the standalone Windows app, its offline profile and its in-game menu to this fork. If you choose to submit work to WiiCompiled separately, read that project's own contribution guide first. [MKWiiRecomp pull requests](https://github.com/nhawkp/MKWiiRecomp/pulls) · [WiiCompiled contributor guide](https://github.com/patchzyy/Wiicompiled/blob/main/CONTRIBUTING.md)
 
-## The short version
+## Changes and testing
 
-- Code is judged on quality, not where it came from
-- You must be able understand and be able to explain every line you submit.
-- PR descriptions and responses must be written by you, **not** generated.
-- Accuracy is the bar for anything touching game behavior.
+Explain what a player experienced before the change, what happens now, and how you tested it. For a menu issue, include the input device, the exact button or key sequence, and the screen where focus landed. For setup or save issues, give the Windows version, disc region, and the shortest steps that reproduce the problem.
 
-## Code quality
+AI-assisted contributions are welcome. The person submitting a change should be able to explain it, review its dependencies and distinguish tests they ran from tests that still need hardware. A clean Windows first-run test and a race on an existing installation answer different questions. [Windows test and packaging instructions](Launcher/MKWiiRecomp/README.md)
 
-We don't care how your code came into existence. What we care about is whether it meets or improves the
-project's patterns and standards, and the only way we measure that is by
-reading it.
+## Game data and licensing
 
-Low-quality code won't be merged, regardless of origin. AI slop and human slop
-get the same treatment.
+Use your own disc and keep disc images, Nintendo source or assets, extracted files, translated game code, game executables, console keys, NAND and save files on your own machine. Share a small synthetic fixture or a relevant log excerpt when it can reproduce the problem. Remove personal paths and identifiers before posting a log.
 
-## If you use AI tools
-
-That's ok, but rules apply:
-
-1. **You must be able to explain your changes.** If a reviewer asks why a line
-   exists or what a function does and you can't answer, the PR will be closed.
-   "The AI wrote it" is not an explanation.
-2. **Write your own PR description.** The description exists so reviewers know
-   what you changed and why, in your words. Generated descriptions tend to
-   describe everything and explain nothing, and they will get your PR closed.
-
-## Pull requests
-
-- Keep PRs focused. try and keep it at 1 change per PR. 
-  Small PRs get reviewed fast.
-- Explain **what** and **why**. Reference the issue if there is one.
-- For anything affecting game behavior: identical behavior to real hardware is
-  the goal. Be prepared to show your change doesn't diverge from the original
-  game (hardware comparison, logs, whatever fits).
-- Review feedback. It's about the code, not about you ;).
-
-## Bug reports
-
-See the FAQ in the [README](README.md)
-
-## A note on related projects
-
-WiiCompiled, Wheel Wizard, and other projects in this ecosystem are developed
-independently and each has its **own** contribution rules and all have their own
-rules around AI usage. What applies here does not automatically apply there,
-and vice versa. Check each project's own CONTRIBUTING file.
-
-## Legal
-
-- Never!!! include Nintendo code, assets, or game data in a PR, an issue, or
-  anywhere else in this project. No exceptions.
-- By contributing, you agree your contributions are licensed under
-  [GPL v3.0](LICENSE), like the rest of the project.
+Contributions to MKWiiRecomp use GPL v3. Preserve copyright and license notices in inherited code. Identify the source and license when bringing in a third-party component. [License](LICENSE) · [Third-party notices](THIRD-PARTY-NOTICES.md)

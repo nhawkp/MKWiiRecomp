@@ -487,9 +487,17 @@ try {
 
         function Publish-BuiltProduct([string]$Target, [string]$Destination, [string]$ProvenanceProfile) {
             Reset-LocalDirectory $Destination
-            $exe = Join-Path $build "$Target.exe"
+            $binaryName = if ($ProvenanceProfile -eq 'base') { 'MKWiiRecomp.exe' } else { "$Target.exe" }
+            $exe = Join-Path $build $binaryName
             Assert-File $exe 'Locally compiled game executable'
-            Copy-Item -LiteralPath $exe -Destination (Join-Path $Destination "$Target.exe")
+            $native = Join-Path $Destination $binaryName
+            Copy-Item -LiteralPath $exe -Destination $native
+            if ($ProvenanceProfile -eq 'base') {
+                # The upstream installer's health and repair checks use its original filename.
+                $compat = Join-Path $Destination "$Target.exe"
+                try { $null = New-Item -ItemType HardLink -Path $compat -Target $native -ErrorAction Stop }
+                catch { Copy-Item -LiteralPath $native -Destination $compat -ErrorAction Stop }
+            }
             foreach ($name in @('dxcompiler.dll','dxil.dll','libc++.dll','libpng16.dll','libunwind.dll','libz.dll','libzlib1.dll','SDL3.dll','sqlite3.dll','webgpu_dawn.dll','z.dll','noshaders.zip','dsp_coef.bin','initial_pipeline_cache.db')) {
                 $file = Join-Path $build $name
                 if (Test-Path -LiteralPath $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $Destination }

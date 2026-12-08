@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory)][string]$UpstreamSetup,
     [Parameter(Mandatory)][string]$PayloadZip,
-    [Parameter(Mandatory)][string]$BuildScript,
+    [Parameter(Mandatory)][string]$SourceRoot,
     [Parameter(Mandatory)][string]$ScratchDirectory,
     [Parameter(Mandatory)][string]$OutputFile
 )
@@ -15,9 +15,23 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 # files from the player's disc and must never be used as a packaging input.
 $tree = Join-Path $ScratchDirectory 'payload-tree'
 if ([IO.Directory]::Exists($tree) -or [IO.File]::Exists($OutputFile)) { throw 'The toolkit staging paths must be new.' }
+$archive = [IO.Compression.ZipFile]::OpenRead($PayloadZip)
+try {
+    & (Join-Path $PSScriptRoot 'Test-DistributionContents.ps1') -Entries @($archive.Entries.FullName) -Toolkit
+} finally { $archive.Dispose() }
 [IO.Compression.ZipFile]::ExtractToDirectory($PayloadZip, $tree)
-$localBuild = Join-Path $tree 'BuildWorkspace\LocalBuild.ps1'
-Copy-Item -LiteralPath $BuildScript -Destination $localBuild -Force
+# Only these tracked, distributable fork sources enter the pinned public toolkit.
+$overrides = [ordered]@{
+    'BuildWorkspace/LocalBuild.ps1' = 'Launcher/LocalBuild.ps1'
+    'BuildWorkspace/runtime/src/product/base_product.cpp' = 'runtime/src/product/base_product.cpp'
+    'BuildWorkspace/runtime/src/settings_overlay.cpp' = 'runtime/src/settings_overlay.cpp'
+    'BuildWorkspace/runtime/cmake/PublicProducts.cmake' = 'runtime/cmake/PublicProducts.cmake'
+    'BuildWorkspace/runtime/resources/WiiCompiled.rc' = 'runtime/resources/WiiCompiled.rc'
+    'BuildWorkspace/runtime/resources/MKWiiRecomp.ico' = 'runtime/resources/MKWiiRecomp.ico'
+}
+foreach ($name in $overrides.Keys) {
+    Copy-Item -LiteralPath (Join-Path $SourceRoot $overrides[$name]) -Destination (Join-Path $tree $name) -Force
+}
 
 # The release's own packager computes the new inventory, including per-region
 # identities. Retain every disc and tool validation in the player's installer.
@@ -38,14 +52,18 @@ $manifest.NativePrebuiltGateProvenanceSha256 = ''
 
 $archive = [IO.Compression.ZipFile]::Open($PayloadZip, [IO.Compression.ZipArchiveMode]::Update)
 try {
-    foreach ($name in @('BuildWorkspace/LocalBuild.ps1', 'payload-inventory.json', 'payload-manifest.json')) {
+    foreach ($name in @($overrides.Keys) + @('payload-inventory.json', 'payload-manifest.json')) {
         $old = $archive.GetEntry($name)
-        $timestamp = $old.LastWriteTime
-        $old.Delete()
+        $timestamp = $archive.GetEntry('BuildWorkspace/NativeBuildFlags.ps1').LastWriteTime
+        if ($null -ne $old) {
+            $timestamp = $old.LastWriteTime
+            $old.Delete()
+        }
         $new = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,
             (Join-Path $tree $name), $name, [IO.Compression.CompressionLevel]::Optimal)
         $new.LastWriteTime = $timestamp
     }
+    & (Join-Path $PSScriptRoot 'Test-DistributionContents.ps1') -Entries @($archive.Entries.FullName) -Toolkit
 } finally { $archive.Dispose() }
 
 $original = [IO.File]::OpenRead($UpstreamSetup)

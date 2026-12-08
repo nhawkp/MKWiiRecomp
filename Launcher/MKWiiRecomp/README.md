@@ -8,6 +8,12 @@ Double-click `MKWiiRecomp.exe` or point your front end at that same executable. 
 
 In LaunchBox or Big Box, add the executable as a Windows game with the emulator option turned off. A cabinet can optionally pass `--play` to exit with an error if setup is incomplete. Any front end can use this switch.
 
+## In-game menu
+
+Press F10, click both stick buttons on an SDL gamepad, or move the mouse to the top-right corner and click **Settings**. Select **Graphics**, **Audio**, or **Controls**. A keyboard can use the arrows and Enter. A gamepad can use its D-pad or left stick and bottom face button. Escape and the right face button go back. **Resume game** closes the menu. Launch with `--menu` to open settings immediately.
+
+Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When updating from the first preview, point setup at your disc once to build the new native menu. Your private profile stays in place.
+
 ## Saves and troubleshooting
 
 The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.
@@ -20,4 +26,6 @@ From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64
 
 Use a fresh Windows 10/11 x64 system with a supported GPU, neither Dolphin nor Wheel Wizard installed, and an empty extraction folder. The test must use the real game on the user's PC. From the source tree, run `./Test-OfflineRace.ps1 -AppDirectory '<extracted folder>'`. It launches setup, checks the resulting NTSC-U save, and reopens the same executable with no arguments. Record a Time Trials result on Luigi Circuit and confirm the game shows the same time after relaunch. The script records a pass only after the two times match and it sees a valid save header on both runs. A new settings file or an automated CPU demonstration race alone cannot establish that the game reloaded the record.
 
-[Upstream WiiCompiled 0.9.6 release](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)
+## Source and credits
+
+MKWiiRecomp is an independently maintained GPL v3 fork. Patchzyy and the WiiCompiled contributors wrote the PowerPC translator, runtime and toolchain. This fork supplies the Windows launcher, native menu and project mark. The GitHub Actions run that produced a ZIP links to its exact source commit. The package includes the license texts under `Licenses`. [MKWiiRecomp source](https://github.com/nhawkp/MKWiiRecomp) · [Third-party credits](https://github.com/nhawkp/MKWiiRecomp/blob/main/THIRD-PARTY-NOTICES.md) · [Upstream WiiCompiled 0.9.6](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)

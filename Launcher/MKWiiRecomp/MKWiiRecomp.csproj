@@ -7,9 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>MKWiiRecomp</AssemblyName>
+    <ApplicationIcon>..\..\runtime\resources\MKWiiRecomp.ico</ApplicationIcon>
+    <AssemblyTitle>MKWiiRecomp</AssemblyTitle>
+    <Company>MKWiiRecomp contributors</Company>
+    <Version>0.1.0</Version>
     <Product>MKWiiRecomp</Product>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Description>Portable first-run setup and game launcher for the NTSC-U base game</Description>
+    <Description>MKWiiRecomp</Description>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>

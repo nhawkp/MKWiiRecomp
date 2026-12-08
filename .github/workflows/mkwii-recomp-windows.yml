@@ -6,6 +6,11 @@ on:
       - 'Launcher/MKWiiRecomp/**'
       - 'Launcher/LocalBuild.ps1'
       - 'Launcher/WiiCompiled.Setup.Common/**'
+      - 'runtime/src/settings_overlay.cpp'
+      - 'runtime/src/product/base_product.cpp'
+      - 'runtime/cmake/PublicProducts.cmake'
+      - 'runtime/resources/WiiCompiled.rc'
+      - 'runtime/resources/MKWiiRecomp.ico'
       - '.github/workflows/mkwii-recomp-windows.yml'
 permissions:
   contents: read
@@ -14,6 +19,12 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Check the tracked source tree for private game files
+        shell: pwsh
+        run: |
+          $tracked = @(git ls-files)
+          if ($LASTEXITCODE -ne 0 -or !$tracked.Count) { throw 'The tracked source list is unavailable.' }
+          ./Launcher/MKWiiRecomp/Test-DistributionContents.ps1 -Entries $tracked
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
@@ -33,7 +44,7 @@ jobs:
           $stderr = Join-Path $testRoot 'invalid-disc-error.txt'
           $invalid = Start-Process -FilePath $app -ArgumentList ('--install "' + $bad + '"') -Wait -PassThru -RedirectStandardError $stderr
           if ($invalid.ExitCode -eq 0 -or (Get-Content -LiteralPath $stderr -Raw) -notmatch 'Could not read the disc image') { throw 'The real disc reader did not report the invalid image.' }
-          if (!(Test-Path (Join-Path $testRoot 'OfflineData\portable.txt')) -or (Test-Path (Join-Path $testRoot 'OfflineData\Install\Base\WiiCompiled.exe'))) { throw 'Invalid input was published or portable isolation was missing.' }
+          if (!(Test-Path (Join-Path $testRoot 'OfflineData\portable.txt')) -or (Test-Path (Join-Path $testRoot 'OfflineData\Install\Base\MKWiiRecomp.exe'))) { throw 'Invalid input was published or portable isolation was missing.' }
       - uses: actions/upload-artifact@v4
         with:
           name: MKWiiRecomp-win-x64
