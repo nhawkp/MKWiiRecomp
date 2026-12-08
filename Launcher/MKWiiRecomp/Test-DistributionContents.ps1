@@ -12,6 +12,7 @@ foreach ($entry in $Entries) {
     $path = $entry.Replace('\','/').TrimEnd('/')
     if ($path -match $disc -or $path -match $privateFile -or
         $path -match '(^|/)(OfflineData|GameAssets|UserData)(/|$)' -or
+        $path -match '^(BuildWorkspace/)?(generated|Assets)(/|$)' -or
         $path -match '(^|/)(WiiCompiled|RetroRewind)\.exe$' -or
         $path -match '(^|/)(\.\.|[A-Za-z]:)(/|$)' -or $path.StartsWith('/')) {
         throw "Player or unexpected content in the distribution: $entry"

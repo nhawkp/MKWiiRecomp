@@ -35,7 +35,7 @@ internal static class Program
             }
             using var gameLog = new RunLog(profile, "play");
             currentLog = gameLog.FileName;
-            return engine.PlayAsync(gameLog, openMenu).GetAwaiter().GetResult();
+            return engine.PlayAsync(gameLog, playOnly ? "direct" : openMenu ? "settings" : "title").GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

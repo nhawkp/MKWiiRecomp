@@ -25,6 +25,7 @@ $overrides = [ordered]@{
     'BuildWorkspace/LocalBuild.ps1' = 'Launcher/LocalBuild.ps1'
     'BuildWorkspace/runtime/src/product/base_product.cpp' = 'runtime/src/product/base_product.cpp'
     'BuildWorkspace/runtime/src/settings_overlay.cpp' = 'runtime/src/settings_overlay.cpp'
+    'BuildWorkspace/runtime/include/mkwii_menu.h' = 'runtime/include/mkwii_menu.h'
     'BuildWorkspace/runtime/cmake/PublicProducts.cmake' = 'runtime/cmake/PublicProducts.cmake'
     'BuildWorkspace/runtime/resources/WiiCompiled.rc' = 'runtime/resources/WiiCompiled.rc'
     'BuildWorkspace/runtime/resources/MKWiiRecomp.ico' = 'runtime/resources/MKWiiRecomp.ico'

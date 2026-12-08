@@ -10,9 +10,9 @@ In LaunchBox or Big Box, add the executable as a Windows game with the emulator 
 
 ## In-game menu
 
-Press F10, click both stick buttons on an SDL gamepad, or move the mouse to the top-right corner and click **Settings**. Select **Graphics**, **Audio**, or **Controls**. A keyboard can use the arrows and Enter. A gamepad can use its D-pad or left stick and bottom face button. Escape and the right face button go back. **Resume game** closes the menu. Launch with `--menu` to open settings immediately.
+The live title sequence plays behind a translucent sidebar. Choose **Play** to enter the game. During play, a compact toolbar opens along the top. Press F10, click both stick buttons on an SDL gamepad, or move the mouse to the top-right corner and click **Settings**. Select **Graphics**, **Audio**, or **Controls**. A keyboard can use Tab, arrows and Enter. A gamepad can use its D-pad or left stick and bottom face button. Escape and the right face button go back. **Resume** closes the toolbar. Launch with `--menu` to focus the title sidebar or `--play` to skip it.
 
-Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When updating from the first preview, point setup at your disc once to build the new native menu. Your private profile stays in place.
+Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
 
 ## Saves and troubleshooting
 

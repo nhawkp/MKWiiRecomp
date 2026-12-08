@@ -115,7 +115,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         progress.Report(new(100, "Ready to play."));
     }
 
-    public async Task<int> PlayAsync(RunLog log, bool openMenu)
+    public async Task<int> PlayAsync(RunLog log, string menuMode)
     {
         profile.CheckIsolation();
         if (!profile.BaseIsInstalled()) throw OfflineProfile.SetupRequired();
@@ -143,7 +143,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
             log.Write(line);
             if (detail.Count == 5) detail.Dequeue();
             detail.Enqueue(line);
-        }, false, CancellationToken.None, openMenu).ConfigureAwait(false);
+        }, false, CancellationToken.None, menuMode).ConfigureAwait(false);
         if (code != 0)
             throw new InvalidOperationException($"MKWiiRecomp exited with code {code}.\n{Tail(string.Join("\n", detail))}\n\nGame logs: {profile.RuntimeLogs}\nLauncher log: {log.FileName}\n\nFor a damaged build, run the launcher with --setup to rebuild using the same private NAND.");
         return code;
@@ -152,7 +152,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
     private static string Tail(string text) => text.Length > 800 ? text[^800..].Trim() : text.Trim();
 
     private async Task<int> RunAsync(string file, string[] args, string directory, Action<string> stdout,
-        Action<string> stderr, bool cooperative, CancellationToken token, bool openMenu = false)
+        Action<string> stderr, bool cooperative, CancellationToken token, string? menuMode = null)
     {
         token.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo(file)
@@ -164,8 +164,8 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         start.Environment["TMP"] = start.Environment["TEMP"] = profile.Temp;
         start.Environment["DOTNET_BUNDLE_EXTRACT_BASE_DIR"] = Path.Combine(profile.Temp, "DotNetBundles");
         start.Environment.Remove("MKWCOMPILED_CANCEL_EVENT");
-        if (openMenu) start.Environment["MKWIIRECOMP_OPEN_MENU"] = "1";
-        else start.Environment.Remove("MKWIIRECOMP_OPEN_MENU");
+        if (menuMode != null) start.Environment["MKWIIRECOMP_MENU_MODE"] = menuMode;
+        else start.Environment.Remove("MKWIIRECOMP_MENU_MODE");
         if (cooperative)
         {
             // LocalBuild.ps1 runs in Windows PowerShell 5.1 even when a PowerShell 7

@@ -16,15 +16,15 @@ The package includes the build tools. Offline play creates its own writable NAND
 
 ## Game settings
 
-Graphics, audio and controller bindings are available from the native game window.
+The game’s own title sequence plays behind a translucent menu on the left. Choose **Play** to dismiss it. Once you enter play, opening settings reveals a toolbar along the top. Graphics, audio and controls open beneath it, leaving the race visible.
 
 | Input | Open settings | Navigate and return |
 | --- | --- | --- |
-| Mouse | Move to the top-right corner and click **Settings** | Click a setting, **Back**, or **Resume game** |
-| Keyboard | **F10** | Arrow keys and Enter to select, Escape to go back, F10 to resume |
+| Mouse | Move to the top-right corner and click **Settings** | Click a setting, **Back**, or **Resume** |
+| Keyboard | **F10** | Tab or arrows to navigate, Enter to select, Escape to go back, F10 to resume |
 | SDL gamepad with clickable sticks | Hold one stick button and click the other (L3 + R3) | D-pad or left stick to move, bottom face button to select, right face button to go back |
 
-A shortcut can use `--menu` to open game settings at startup. The plain executable goes straight to play once built. Cabinet owners can optionally pass `--play` to require a completed setup. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
+A shortcut can use `--menu` to start with the title menu focused. For a direct cabinet launch, `--play` skips the title overlay and requires a completed setup. All modes use the same executable and saves. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
 
 ## What is distributed
 

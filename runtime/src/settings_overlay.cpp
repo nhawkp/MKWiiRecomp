@@ -12,6 +12,9 @@
 #include "perf_stats.h"
 #include "runtime_config.h"
 #include "runtime_product.h"
+#include "boot_race.h"
+#include "mkwii_menu.h"
+#include <filesystem>
 #include "runtime_log.h"
 #include "wiimote_host.h"
 
@@ -81,10 +84,9 @@ const char* GraphicsApiDisplayName() {
     return "Unknown";
 }
 
-enum class MenuPage { Home, Graphics, Audio, Controls };
-MenuPage g_menuPage = MenuPage::Home;
-bool g_menuVisible = false;
-bool g_focusMenu = false;
+MKWiiMenu::State g_menu;
+ImFont* g_menuBodyFont = nullptr;
+ImFont* g_menuTitleFont = nullptr;
 std::unordered_map<SDL_JoystickID, unsigned> g_stickClicks;
 bool g_exitPromptOpen = false;
 bool g_restartPromptOpen = false;
@@ -268,12 +270,6 @@ std::string NativeBindingConfig(uint32_t binding) {
     return value;
 }
 
-
-void SetMenuVisible(bool visible) {
-    g_menuVisible = visible;
-    g_menuPage = MenuPage::Home;
-    g_focusMenu = visible;
-}
 
 void ApplyConfiguredMappings() {
     for (uint32_t port = 0; port < PAD_MAX_CONTROLLERS; ++port) {
@@ -1881,100 +1877,70 @@ bool MenuHasPopup() {
     return ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
 }
 
-void ReturnFromMenuPage() {
-    if (g_menuPage == MenuPage::Home) {
-        SetMenuVisible(false);
-    } else {
-        g_menuPage = MenuPage::Home;
-        g_focusMenu = true;
+// Fonts are loaded from the local Windows installation while the atlas is unlocked.
+void LoadMenuFonts() {
+#if defined(_WIN32)
+    if (!ImGui::GetCurrentContext() || ImGui::GetIO().Fonts->Locked) return;
+    wchar_t folder[MAX_PATH]{};
+    const UINT count = GetWindowsDirectoryW(folder, MAX_PATH);
+    if (!count || count >= MAX_PATH) return;
+    auto* atlas = ImGui::GetIO().Fonts;
+    if (atlas->Fonts.empty()) atlas->AddFontDefault();
+    const auto load = [&](const wchar_t* file, float size) -> ImFont* {
+        const auto path = std::filesystem::path(folder) / L"Fonts" / file;
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(path, error)) return nullptr;
+        return atlas->AddFontFromFileTTF(RuntimeConfigFile::PathToUtf8(path).c_str(), size);
+    };
+    g_menuBodyFont = load(L"segoeui.ttf", 18.0f);
+    g_menuTitleFont = load(L"segoeuib.ttf", 26.0f);
+#endif
+}
+
+void DrawSettingsPage(MKWiiMenu::Page page) {
+    if (page == MKWiiMenu::Page::Graphics) {
+        const auto active = std::find_if(kResolutions.begin(), kResolutions.end(),
+            [](const ResolutionItem& item) { return std::fabs(item.scale - g_resolutionScale) < 0.001f; });
+        if (ImGui::BeginCombo("Internal resolution", active == kResolutions.end() ? "Custom" : active->label)) {
+            for (const auto& resolution : kResolutions) {
+                ImGui::BeginDisabled(IsHighFrameRateMode() && IsHighResolutionScale(resolution.scale));
+                if (ImGui::Selectable(resolution.label, active != kResolutions.end() && &resolution == &*active))
+                    SetResolutionScale(resolution.scale);
+                ImGui::EndDisabled();
+            }
+            ImGui::EndCombo();
+        }
+        DrawGraphicsSettings();
+    } else if (page == MKWiiMenu::Page::Audio) {
+        DrawAudioSettings();
+        DrawRebindPrompt();
+    } else if (page == MKWiiMenu::Page::Controls) {
+        DrawControllerSettings();
+        DrawRebindPrompt();
     }
 }
 
 void DrawGameMenu() {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    if (!g_menuVisible) {
+    if (!g_menu.visible) {
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         const float right = viewport->Pos.x + viewport->Size.x;
         const float top = viewport->Pos.y;
         if (g_cursorHidden || mouse.x < right - 170.0f || mouse.x > right ||
-            mouse.y < top || mouse.y > top + 75.0f || MenuHasPopup()) return;
-        ImGui::SetNextWindowPos(ImVec2(right - 8.0f, top + 8.0f), ImGuiCond_Always, ImVec2(1, 0));
+            mouse.y < top || mouse.y > top + 95.0f || MenuHasPopup()) return;
+        const float buttonTop = top + ((g_showFps || g_debugOverlay) ? ImGui::GetFrameHeight() + 16.0f : 8.0f);
+        ImGui::SetNextWindowPos(ImVec2(right - 8.0f, buttonTop), ImGuiCond_Always, ImVec2(1, 0));
         if (ImGui::Begin("##open-settings", nullptr, ImGuiWindowFlags_NoDecoration |
                 ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav |
                 ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
-            if (ImGui::Button("Settings", ImVec2(96, 30))) SetMenuVisible(true);
+            if (ImGui::Button("Settings", ImVec2(96, 30))) g_menu.SetVisible(true);
         }
         ImGui::End();
         return;
     }
 
-    const ImVec2 end(viewport->Pos.x + viewport->Size.x, viewport->Pos.y + viewport->Size.y);
-    ImGui::GetBackgroundDrawList()->AddRectFilled(viewport->Pos, end, IM_COL32(4, 9, 24, 135));
-    const bool home = g_menuPage == MenuPage::Home;
-    const float line = ImGui::GetTextLineHeight();
-    const ImVec2 size(std::min(viewport->Size.x - 12.0f, line * (home ? 27.0f : 43.0f)),
-                      std::min(viewport->Size.y - 12.0f, line * (home ? 23.2f : 31.0f)));
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
-    const bool focus = std::exchange(g_focusMenu, false);
-    if (focus) ImGui::SetNextWindowFocus();
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(12, 20, 43, 250));
-    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(31, 64, 87, 255));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(29, 98, 115, 255));
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(255, 166, 54, 255));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(line, line));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
-    if (ImGui::Begin("MKWiiRecomp###game-menu", nullptr, ImGuiWindowFlags_NoTitleBar |
-            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings)) {
-        const char* heading = home ? "MKWiiRecomp" : g_menuPage == MenuPage::Graphics ? "Graphics" :
-            g_menuPage == MenuPage::Audio ? "Audio" : "Controls";
-        ImGui::TextColored(ImVec4(0.14f, 0.92f, 0.86f, 1.0f), "%s", heading);
-        ImGui::Separator();
-        if (focus) {
-            ImGui::SetScrollY(0);
-            ImGui::SetKeyboardFocusHere();
-            ImGui::SetNavCursorVisible(true);
-        }
-        if (home) {
-            const ImVec2 tile(-1.0f, line * 2.55f);
-            if (ImGui::Button("Resume game", tile)) SetMenuVisible(false);
-            for (const auto& entry : {std::pair{"Graphics", MenuPage::Graphics},
-                                      std::pair{"Audio", MenuPage::Audio},
-                                      std::pair{"Controls", MenuPage::Controls}}) {
-                if (ImGui::Button(entry.first, tile)) {
-                    g_menuPage = entry.second;
-                    g_focusMenu = true;
-                }
-            }
-            if (ImGui::Button("Quit game", tile)) g_exitPromptOpen = true;
-        } else {
-            if (ImGui::Button("Back", ImVec2(line * 6.5f, line * 2.0f))) ReturnFromMenuPage();
-            ImGui::Separator();
-            if (g_menuPage == MenuPage::Graphics) {
-                const auto active = std::find_if(kResolutions.begin(), kResolutions.end(),
-                    [](const ResolutionItem& item) { return std::fabs(item.scale - g_resolutionScale) < 0.001f; });
-                if (ImGui::BeginCombo("Internal resolution", active == kResolutions.end() ? "Custom" : active->label)) {
-                    for (const auto& resolution : kResolutions) {
-                        ImGui::BeginDisabled(IsHighFrameRateMode() && IsHighResolutionScale(resolution.scale));
-                        if (ImGui::Selectable(resolution.label, active != kResolutions.end() && &resolution == &*active))
-                            SetResolutionScale(resolution.scale);
-                        ImGui::EndDisabled();
-                    }
-                    ImGui::EndCombo();
-                }
-                DrawGraphicsSettings();
-            } else if (g_menuPage == MenuPage::Audio) {
-                DrawAudioSettings();
-                DrawRebindPrompt();
-            } else if (g_menuPage == MenuPage::Controls) {
-                DrawControllerSettings();
-                DrawRebindPrompt();
-            }
-        }
-    }
-    ImGui::End();
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(4);
+    if (StartupScreenVisible() && g_menu.passThrough) return;
+    MKWiiMenu::Draw(g_menu, g_menuBodyFont, g_menuTitleFont, DrawSettingsPage, [] { g_exitPromptOpen = true; });
 }
 
 bool ControllerMenuChord(const SDL_Event& e) {
@@ -2025,7 +1991,7 @@ bool IsMouseActivity(const SDL_Event& event) {
 // the SDL cursor calls are safe here.
 void UpdateCursorAutoHide() {
     const bool shouldHide =
-        !g_menuVisible && Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay;
+        !g_menu.visible && Clock::now() - g_lastMouseActivity >= kCursorAutoHideDelay;
     if (shouldHide == g_cursorHidden) {
         return;
     }
@@ -2054,13 +2020,14 @@ void PersistDisplayModeIfChanged() {
 
 void ApplyInputBlockState() {
     const bool blocked = controller_mapping_wizard::IsActive() || g_rebind.active ||
-                         g_exitPromptOpen || g_restartPromptOpen || g_menuVisible || StartupScreenVisible();
+                         g_exitPromptOpen || g_restartPromptOpen || (g_menu.visible && !g_menu.passThrough) || StartupScreenVisible();
     PADBlockInput(blocked);
     InputBindings::SetInputBlocked(blocked);
 }
 } // namespace
 
 void InitializeRuntimeSettings() noexcept {
+    LoadMenuFonts();
     PAD_HLE_SetRumbleEnabled(g_rumbleEnabled);
     InputBindings::Reload();
     controller_mapping_wizard::LoadPersistedMappings();
@@ -2105,6 +2072,26 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             continue;
         }
         controller_mapping_wizard::HandleSdlEvent(ev->sdl);
+        // A normal title launch accepts the player's usual confirm as the game starts.
+        // Once navigation begins, the overlay owns input until Play or Resume.
+        if (g_menu.passThrough && SDL_GetKeyboardFocus() && !StartupScreenVisible()) {
+            const SDL_Event& e = ev->sdl;
+            const bool pad = e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+            const bool confirm = IsToggleKey(e, SDL_SCANCODE_RETURN) || IsToggleKey(e, SDL_SCANCODE_SPACE) ||
+                (pad && (e.gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH || e.gbutton.button == SDL_GAMEPAD_BUTTON_START));
+            if (confirm) {
+                g_menu.SetVisible(false);
+                ApplyInputBlockState();
+                continue;
+            }
+            const bool stick = e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+                (e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) &&
+                std::abs(static_cast<int>(e.gaxis.value)) > 16000;
+            if (pad || stick || e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                g_menu.passThrough = false;
+                ApplyInputBlockState();
+            }
+        }
         if (g_rebind.active && (IsToggleKey(ev->sdl, SDL_SCANCODE_BACKSPACE) ||
                                 IsToggleKey(ev->sdl, SDL_SCANCODE_DELETE))) {
             CompleteRebind(g_rebind.kind == RebindKind::Controller ? PAD_NATIVE_BUTTON_DISABLED
@@ -2114,7 +2101,7 @@ void HandleEvents(const AuroraEvent* events) noexcept {
         const bool navigating = !g_rebind.active && !controller_mapping_wizard::IsActive();
         if (navigating && !g_exitPromptOpen && !g_restartPromptOpen &&
             (chord || IsToggleKey(ev->sdl, SDL_SCANCODE_F10))) {
-            SetMenuVisible(!g_menuVisible);
+            g_menu.SetVisible(!g_menu.visible);
             ApplyInputBlockState();
         }
         if (!g_rebind.active && g_muteHotkey != PAD_KEY_INVALID &&
@@ -2131,8 +2118,8 @@ void HandleEvents(const AuroraEvent* events) noexcept {
                 g_restartPromptOpen = false;
             } else if (g_exitPromptOpen) {
                 g_exitPromptOpen = false;
-            } else if (g_menuVisible) {
-                if (!MenuHasPopup() && !ImGui::IsAnyItemActive()) ReturnFromMenuPage();
+            } else if (g_menu.visible) {
+                if (!MenuHasPopup() && !ImGui::IsAnyItemActive()) g_menu.Back();
             } else if (escape && !ValveControllerConnected()) {
                 g_exitPromptOpen = true;
             }
@@ -2171,8 +2158,11 @@ void Draw() noexcept {
     static const bool initialized = [] {
         ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
         ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
-        if (const char* menu = std::getenv("MKWIIRECOMP_OPEN_MENU"); menu && std::string_view(menu) == "1")
-            SetMenuVisible(true);
+        const char* value = std::getenv("MKWIIRECOMP_MENU_MODE");
+        const std::string_view mode = value ? value : "title";
+        const bool direct = BootRace::Requested() || mode == "direct";
+        g_menu.Start(direct ? MKWiiMenu::Launch::Direct :
+            mode == "settings" ? MKWiiMenu::Launch::Settings : MKWiiMenu::Launch::Title);
         return true;
     }();
     (void)initialized;

@@ -20,8 +20,20 @@
 *.nkit
 *.ciso
 *.gcm
+*.gcz
+*.wia
+*.wbf[0-9]*
 *.wad
 Code.pul
+OfflineData/
+GameAssets/
+rksys.dat
+*.rkg
+keys.bin
+otp.bin
+seeprom.bin
+nand.bin
+common-key.bin
 
 # Build output
 /build/
