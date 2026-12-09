@@ -10,7 +10,7 @@ In LaunchBox or Big Box, add the executable as a Windows game with the emulator 
 
 ## In-game menu
 
-Choose **Play** on the left to enter the game. The bottom banner shows the current settings shortcuts. During play, use **F10**, click both sticks together (**L3 + R3**), or move the mouse to the top right and choose **Settings**. The toolbar opens Graphics, Audio, and Controls. Choose **Resume** to return to play.
+Choose **Play** on the left to enter the game. The bottom banner shows your current keyboard and controller shortcuts. During play, press **F10**, click both sticks together (**L3 + R3**), or right-click to open the toolbar. Choose **Graphics**, **Audio**, or **Controls** to change settings, or **Resume** to return to play.
 
 In **Controls → Settings shortcut**, choose the keyboard or controller binding, then press your preferred key, controller button, or trigger. **Escape** or **Cancel** keeps the old binding. **Default** restores that device's original shortcut. In **Graphics → Menu opacity**, adjust the buttons, dialogs, and settings backgrounds. These choices travel with your private profile. Launch with `--menu` to focus the title rail or `--play` to skip it.
 

@@ -20,7 +20,7 @@ The title sequence plays behind a full-height, clear navigation rail. The bottom
 
 | Input | Default shortcut | Navigation |
 | --- | --- | --- |
-| Mouse | Move to the top right and click **Settings** | Click a button, **Back**, or **Resume** |
+| Mouse | Right-click during play to open the toolbar | Click a title menu button, **Back**, or **Resume** |
 | Keyboard | **F10** | Use Tab or the arrows, Enter to select, and Escape to go back |
 | SDL gamepad | Hold one stick click and press the other (**L3 + R3**) | Use the D-pad or left stick, the bottom face button to select, and the right face button to go back |
 

@@ -1078,7 +1078,7 @@ void DrawShortcutRows() {
     };
     row("Keyboard",KeyBindingName(g_shortcuts.key),MKWiiMenu::Capture::Key);
     row("Controller",PadShortcutName(),MKWiiMenu::Capture::Pad);
-    ImGui::TextWrapped("Choose a shortcut you can spare during a race. You can also open Settings with the mouse.");
+    ImGui::TextWrapped("Choose a shortcut you can spare during a race. You can also right-click during play to open the toolbar.");
     ImGui::Spacing();
 }
 
@@ -1950,29 +1950,7 @@ void DrawSettingsPage(MKWiiMenu::Page page) {
 }
 
 void DrawGameMenu() {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const bool startupTitle = StartupScreenVisible() && g_menu.passThrough;
-    if (!g_menu.visible || startupTitle) {
-        const ImVec2 mouse = ImGui::GetIO().MousePos;
-        const float right = viewport->Pos.x + viewport->Size.x;
-        const float top = viewport->Pos.y;
-        if (g_cursorHidden || mouse.x < right - 170.0f || mouse.x > right ||
-            mouse.y < top || mouse.y > top + 95.0f || MenuHasPopup()) return;
-        const float buttonTop = top + ((g_showFps || g_debugOverlay) ? ImGui::GetFrameHeight() + 16.0f : 8.0f);
-        ImGui::SetNextWindowPos(ImVec2(right - 8.0f, buttonTop), ImGuiCond_Always, ImVec2(1, 0));
-        if (ImGui::Begin("##open-settings", nullptr, ImGuiWindowFlags_NoDecoration |
-                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav |
-                ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
-            ImGui::SetWindowFontScale(MKWiiMenu::Scale());
-            if (MKWiiMenu::RaceButton("Settings", {ImGui::GetTextLineHeight()*5.5f, ImGui::GetTextLineHeight()*1.8f})) {
-                if (startupTitle) g_menu.Open(MKWiiMenu::Page::Graphics);
-                else g_menu.SetVisible(true);
-            }
-        }
-        ImGui::End();
-        return;
-    }
-
+    if (!g_menu.visible || (StartupScreenVisible() && g_menu.passThrough)) return;
     MKWiiMenu::Draw(g_menu, g_menuTitleFont, ShortcutHint(), DrawSettingsPage, [] { g_exitPromptOpen = true; });
 }
 
@@ -2110,6 +2088,13 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             continue;
         }
         if (mapping || g_shortcuts.capture != MKWiiMenu::Capture::None) continue;
+        if (input.type == SDL_EVENT_MOUSE_BUTTON_DOWN && input.button.button == SDL_BUTTON_RIGHT &&
+            focused && navigating && !g_menu.visible && !StartupScreenVisible()) {
+            g_lastMouseActivity = Clock::now();
+            g_menu.SetVisible(true);
+            ApplyInputBlockState();
+            continue;
+        }
         if (g_rebind.active && focused && input.type == SDL_EVENT_KEY_DOWN && !input.key.repeat) {
             const auto sc = input.key.scancode;
             if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE)

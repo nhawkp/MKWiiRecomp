@@ -154,15 +154,21 @@ inline bool RaceButton(const char* label, ImVec2 size, bool selected = false) {
     const bool hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
     ImDrawList* d = ImGui::GetWindowDrawList();
     const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-    const float cut = std::min((b.y-a.y)*.24f, (b.x-a.x)*.12f);
-    const ImVec2 corners[] = {{a.x+cut,a.y+1},{b.x-1,a.y+1},{b.x-cut,b.y-1},{a.x+1,b.y-1}};
+    const float scale = Scale();
+    const float stroke = (hot ? 2.3f : 1.15f) * scale;
+    // The outline is centered on the path. Leave room for its sharp joins and
+    // anti-aliasing even at fullscreen scale and when a button touches a clip edge.
+    const float inset = std::min(std::ceil(2.3f * scale + 1.f), .25f * std::min(b.x-a.x, b.y-a.y));
+    const ImVec2 lo(a.x + inset, a.y + inset), hi(b.x - inset, b.y - inset);
+    const float cut = std::min((hi.y-lo.y)*.24f, (hi.x-lo.x)*.12f);
+    const ImVec2 corners[] = {{lo.x+cut,lo.y},{hi.x,lo.y},{hi.x-cut,hi.y},{lo.x,hi.y}};
     d->AddConvexPolyFilled(corners, 4, hot || selected ? ImGui::GetColorU32(ImGuiCol_ButtonHovered)
                                                        : ImGui::GetColorU32(normal));
     const ImU32 edge = hot ? IM_COL32(255, 216, 79, 255) :
                        selected ? IM_COL32(93, 228, 254, 255) : IM_COL32(168, 219, 238, 174);
-    d->AddPolyline(corners, 4, edge, ImDrawFlags_Closed, (hot ? 2.3f : 1.15f)*Scale());
-    d->AddQuadFilled({a.x+cut+2,a.y+3},{a.x+cut+5*Scale(),a.y+3},
-                     {a.x+5*Scale(),b.y-3},{a.x+2,b.y-3},edge);
+    const float stripe = std::min(3.f * scale, (hi.x-lo.x)*.10f);
+    d->AddQuadFilled(corners[0], {corners[0].x+stripe,lo.y}, {lo.x+stripe,hi.y}, corners[3], edge);
+    d->AddPolyline(corners, 4, edge, ImDrawFlags_Closed, stroke);
     const auto t = ImGui::CalcTextSize(label);
     Lettering(d, {std::floor((a.x+b.x-t.x)*.5f), std::floor((a.y+b.y-t.y)*.5f)}, label);
     ImGui::PopID();
@@ -216,28 +222,28 @@ inline bool Confirm(const char* id, bool& open, ImFont* titleFont, const char* t
 
 inline float DrawHint(const std::string& shortcut, ImFont* titleFont) {
     const auto* v = ImGui::GetMainViewport();
-    const float gap = std::round(9.f*Scale());
-    ImGui::SetNextWindowPos({v->Pos.x+gap,v->Pos.y+v->Size.y-gap},ImGuiCond_Always,{0,1});
+    const float scale = Scale();
+    const float gap = std::round(9.f * scale);
+    const float bottomInset = std::round(3.f * scale);
+    ImGui::SetNextWindowPos({v->Pos.x+gap,v->Pos.y+v->Size.y-bottomInset},ImGuiCond_Always,{0,1});
     ImGui::SetNextWindowSizeConstraints({std::max(1.f,v->Size.x-2*gap),1},
                                         {std::max(1.f,v->Size.x-2*gap),v->Size.y});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {ImGui::GetStyle().WindowPadding.x, std::round(5.f * scale)});
     ImGui::Begin("##MKWiiStartHelp", nullptr, Fixed | ImGuiWindowFlags_AlwaysAutoResize |
                  ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing);
     ImGui::SetWindowFontScale(Scale());
     ImGui::PushFont(titleFont ? titleFont : ImGui::GetFont());
     ImGui::TextWrapped("%s", shortcut.c_str());
     ImGui::PopFont();
-    ImGui::TextWrapped("Click Settings in the top-right corner.");
-    const float height = ImGui::GetWindowHeight()+gap;
+    const float height = ImGui::GetWindowHeight() + bottomInset;
     ImGui::End();
+    ImGui::PopStyleVar();
     return height;
 }
 
 template<class Quit>
-void Choices(State& menu, bool horizontal, bool focus, Quit quit) {
-    const float gap = ImGui::GetStyle().ItemSpacing.x;
-    const float width = horizontal ? std::max(1.f,(ImGui::GetContentRegionAvail().x-gap*4)/5) : -1.f;
-    const bool compact = ImGui::GetMainViewport()->Size.y <= 360.f;
-    const ImVec2 size(width, ImGui::GetTextLineHeight()*(horizontal || compact ? 1.65f : 1.86f));
+void Choices(State& menu, ImVec2 size, bool focus, Quit quit) {
+    const bool horizontal = !menu.title;
     if (focus) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
     if (RaceButton(menu.title ? "Play" : "Resume",size)) menu.SetVisible(false);
     for (const auto& [label,page] : Sections) {
@@ -267,11 +273,24 @@ void Draw(State& menu, ImFont* titleFont, const std::string& shortcut, Settings 
             ImGui::SetWindowFontScale(s);
             const float available = std::max(1.f,view->Size.y-footer-2*ImGui::GetStyle().WindowPadding.y-gap);
             if (ImGui::BeginChild("TitleActions", {0, available}, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground)) {
-                const float line = ImGui::GetTextLineHeight(), space = ImGui::GetStyle().ItemSpacing.y;
-                const float group = line*(1.8f+5*1.86f)+space*6;
-                if (available > group) ImGui::SetCursorPosY(std::floor((available-group)*.5f));
-                Brand(line*1.8f,titleFont);
-                Choices(menu,false,focus,quit);
+                const float line = ImGui::GetTextLineHeight();
+                const bool compact = view->Size.y <= 360.f;
+                const float spacing = std::round((compact ? 3.f : 5.f) * s);
+                ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {ImGui::GetStyle().ItemSpacing.x, spacing});
+                const float brandSide = line * (compact ? 1.52f : 1.8f);
+                const float buttonHeight = std::round(line * (compact ? 1.38f : 1.69f));
+                const float left = ImGui::GetCursorScreenPos().x - view->Pos.x;
+                const float buttonWidth = std::max(1.f, std::min(ImGui::GetContentRegionAvail().x * .9f,
+                                                                 view->Size.x * .262f - left));
+                // Position the mark below the title artwork in the centered widescreen picture.
+                const float pictureHeight = std::min(view->Size.y, view->Size.x * 9.f / 16.f);
+                const float titleTop = (view->Size.y-pictureHeight)*.5f + pictureHeight*.285f;
+                const float groupHeight = brandSide + 5.f * (buttonHeight + spacing);
+                const float topInChild = view->Pos.y + titleTop - ImGui::GetWindowPos().y;
+                ImGui::SetCursorPosY(std::floor(std::clamp(topInChild, 0.f, std::max(0.f, available-groupHeight))));
+                Brand(brandSide, titleFont);
+                Choices(menu, {buttonWidth, buttonHeight}, focus, quit);
+                ImGui::PopStyleVar();
             }
             ImGui::EndChild();
         }
@@ -285,7 +304,8 @@ void Draw(State& menu, ImFont* titleFont, const std::string& shortcut, Settings 
             const float line = ImGui::GetTextLineHeight();
             Brand(line*1.55f,titleFont);
             if (width > line*43) ImGui::SameLine(0,gap*1.5f);
-            Choices(menu,true,focus && home,quit);
+            const float buttonWidth = std::max(1.f, (ImGui::GetContentRegionAvail().x-4*ImGui::GetStyle().ItemSpacing.x)/5);
+            Choices(menu, {buttonWidth, line*1.65f}, focus && home, quit);
         }
         bottom = ImGui::GetWindowPos().y + ImGui::GetWindowHeight();
         ImGui::End();

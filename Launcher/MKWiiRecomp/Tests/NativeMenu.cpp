@@ -56,6 +56,29 @@ ImGuiWindow* Visible(const char* name) {
     Check(window && window->Active, name);
     return window;
 }
+
+void CheckTitleArtwork(const ImGuiWindow& actions, ImVec2 viewport) {
+    ImRect mark(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    ImRect buttons = mark;
+    const auto& drawing = *actions.DrawList;
+    for (const auto& cmd : drawing.CmdBuffer) {
+        for (unsigned i = 0; i < cmd.ElemCount; ++i) {
+            const auto& v = drawing.VtxBuffer[cmd.VtxOffset + drawing.IdxBuffer[cmd.IdxOffset + i]];
+            const auto color = v.col | IM_COL32_A_MASK;
+            if (color == IM_COL32(10, 22, 49, 255)) mark.Add(v.pos);
+            if (color != IM_COL32(255, 216, 79, 255) && color != IM_COL32(168, 219, 238, 255)) continue;
+            buttons.Add(v.pos);
+            Check(v.pos.x >= cmd.ClipRect.x && v.pos.x <= cmd.ClipRect.z &&
+                  v.pos.y >= cmd.ClipRect.y && v.pos.y <= cmd.ClipRect.w,
+                  "A title button outline crosses its renderer clip rectangle");
+        }
+    }
+    Check(!mark.IsInverted() && !buttons.IsInverted(), "Title artwork missing");
+    const float pictureHeight = std::min(viewport.y, viewport.x * 9.f / 16.f);
+    Check(mark.Min.y >= (viewport.y-pictureHeight)*.5f + pictureHeight*.26f,
+          "Project mark overlaps the game's title lettering");
+    Check(buttons.Max.x <= viewport.x*.262f + 1.f, "Title buttons extend into the character artwork");
+}
 }
 
 void TestShortcuts() {
@@ -150,7 +173,8 @@ int main() {
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     io.AddFocusEvent(true);
-    for (auto size : {ImVec2(854, 480), ImVec2(1280, 720), ImVec2(1920, 1080), ImVec2(480, 320), ImVec2(3840, 2160)}) {
+    for (auto size : {ImVec2(854, 480), ImVec2(1280, 720), ImVec2(1920, 1080), ImVec2(480, 320),
+                      ImVec2(640, 480), ImVec2(2560, 1600), ImVec2(2560, 1080), ImVec2(3840, 2160)}) {
         io.DisplaySize = size;
         menu.Start(MKWiiMenu::Launch::Title);
         Frames(6);
@@ -161,10 +185,13 @@ int main() {
               "Rail must be transparent from top to bottom");
         Check(!rail->DC.ChildWindows.empty() && (rail->DC.ChildWindows.front()->ChildFlags & ImGuiChildFlags_NavFlattened),
               "The rail itself must never receive a focus outline");
+        CheckTitleArtwork(*rail->DC.ChildWindows.front(), size);
         Check(menu.passThrough, "Ordinary launch should allow the first game confirm");
         auto* footer = Visible("##MKWiiStartHelp");
-        Check(footer->Pos.y >= size.y*.60f && footer->Pos.y+footer->Size.y <= size.y,
-              "Instructions must stay at the bottom");
+        const float bottomMargin = size.y - (footer->Pos.y + footer->Size.y);
+        Check(bottomMargin >= 0.f && bottomMargin <= 3.f*MKWiiMenu::Scale()+1.f &&
+              footer->ContentSize.y <= titleFont->FontSize*MKWiiMenu::Scale()+1.f,
+              "Default shortcuts should occupy a single line against the bottom edge");
         Check(!rail->DC.ChildWindows.empty() && !rail->DC.ChildWindows[0]->ScrollbarY,
               "Five choices should fit above the help banner");
         Check(rail->DC.ChildWindows[0]->Pos.y+rail->DC.ChildWindows[0]->Size.y <= footer->Pos.y+1,
