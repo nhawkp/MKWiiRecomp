@@ -105,6 +105,7 @@ struct RuntimeUserConfig {
     // Shake a motion controller to press the D-pad, like shaking a Wii Remote.
     std::optional<bool> motionTrick;
     std::optional<int32_t> motionTrickSensitivity;
+    std::array<std::optional<std::string>, 4> trickButtons;
     std::optional<int32_t> muteHotkey;
     std::map<std::string, std::string> controllerExpressions;
     std::optional<int32_t> menuKey, menuButton, menuOpacity;
@@ -415,6 +416,9 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
 
     config.rumbleEnabled = FindConfigValue<bool>(document, "controller", "rumble");
     config.motionTrick = FindConfigValue<bool>(document, "controller", "motion_trick");
+    for (size_t port = 0; port < config.trickButtons.size(); ++port) {
+        config.trickButtons[port] = FindConfigValue<std::string>(document, "controller", "trick_button_" + std::to_string(port + 1));
+    }
     if (const auto value = FindConfigInt(document, "controller", "motion_trick_sensitivity"); value && *value >= 1 && *value <= 5) {
         config.motionTrickSensitivity = *value;
     }

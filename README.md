@@ -30,6 +30,8 @@ Menu text follows the window's pixel density. **Internal resolution** adjusts th
 
 In **Controls → Settings shortcut**, select the keyboard or controller binding and press the new input. Controllers can use a single button or trigger. **Default** restores that input's original shortcut. In **Graphics → Menu opacity**, adjust the button and panel backgrounds from 0% to 100%. The title rail stays clear at every setting. Both preferences are saved with the portable profile.
 
+To trick with a regular gamepad, open **Controls**, select your player, and choose **Trick button → Assign button**. Press a spare controller button or pull a trigger, then tap it as you leave a ramp. Each press acts like one upward Wii Remote flick. It also works for bike wheelies. The extra binding starts unassigned and is saved separately for each player. Your D-pad still handles directional tricks.
+
 A shortcut can use `--menu` to start with the title menu focused. For a direct cabinet launch, `--play` skips the title overlay and requires a completed setup. All modes use the same executable and saves. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
 
 ## What is distributed
