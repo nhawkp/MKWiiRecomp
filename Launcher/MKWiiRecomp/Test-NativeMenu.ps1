@@ -33,4 +33,22 @@ try {
         & $program $regular $bold
         if ($LASTEXITCODE) { throw "Windows font test failed with exit code $LASTEXITCODE." }
     }
+    # Exercise the production PAD read path with two real SDL virtual gamepads.
+    # A temporary portable marker isolates config writes, including the relaunch test.
+    $profile = Join-Path $OutputDirectory ('trick-test-' + [guid]::NewGuid().ToString('N'))
+    $userData = [IO.Directory]::CreateDirectory((Join-Path $profile 'UserData')).FullName
+    [IO.File]::WriteAllText((Join-Path $profile 'portable.txt'), 'Trick button test')
+    $config = Join-Path $userData 'Config.toml'
+    [IO.File]::WriteAllText($config, "[controller]`ntrick_button_3 = `"unknown`"`nrumble = false`n")
+    $sdlNative = Join-Path $deps 'native_prebuilt'
+    $env:PATH = "$sdlNative/bin;$env:PATH"
+    $trickTest = Join-Path $profile 'trick-button-test.exe'
+    & $cxx -std=c++20 -O1 -DTARGET_PC -DSDL_MAIN_HANDLED @includes "$PSScriptRoot/Tests/TrickButton.cpp" "$runtime/src/motion_trick.cpp" "$runtime/src/motion_trick_detector.cpp" "$sdlNative/lib/libSDL3.dll.a" -lshell32 -lole32 -luuid -o $trickTest
+    if ($LASTEXITCODE) { throw 'Could not compile the controller trick test.' }
+    & $trickTest
+    if ($LASTEXITCODE) { throw 'Controller trick input test failed.' }
+    & $trickTest --reload
+    if ($LASTEXITCODE -or (Get-Content -LiteralPath $config -Raw) -notmatch 'rumble\s*=\s*false') {
+        throw 'Trick binding persistence or preservation of the existing profile failed.'
+    }
 } finally { $env:PATH = $envPath }

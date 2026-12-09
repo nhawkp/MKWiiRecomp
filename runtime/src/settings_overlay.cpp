@@ -461,7 +461,11 @@ const char* KeyBindingName(int scancode) {
     }
 }
 
-enum class RebindKind { KeyboardButton, KeyboardAxis, Controller, MuteHotkey };
+enum class RebindKind { KeyboardButton, KeyboardAxis, Controller, TrickButton, MuteHotkey };
+bool IsGamepadRebind(RebindKind kind) {
+    return kind == RebindKind::Controller || kind == RebindKind::TrickButton;
+}
+bool g_trickButtonSaveFailed = false;
 struct RebindState {
     bool active = false;
     RebindKind kind{};
@@ -491,7 +495,7 @@ void BeginRebind(RebindKind kind, uint16_t target, const char* label, bool secon
     std::copy_n(keys, std::min(count, static_cast<int>(g_rebind.keys.size())), g_rebind.keys.begin());
     g_rebind.mouse = SDL_GetMouseState(nullptr, nullptr);
     const int index = PADGetIndexForPort(g_rebind.port);
-    if (kind == RebindKind::Controller && index >= 0) {
+    if (IsGamepadRebind(kind) && index >= 0) {
         if (auto* pad = PADGetSDLGamepadForIndex(index)) {
             g_rebind.instance = SDL_GetGamepadID(pad);
             for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT; ++i)
@@ -504,10 +508,15 @@ void BeginRebind(RebindKind kind, uint16_t target, const char* label, bool secon
 
 void CompleteRebind(uint32_t value) {
     const auto& capture = g_rebind;
-    if (capture.kind == RebindKind::Controller) {
+    if (IsGamepadRebind(capture.kind)) {
         const int index = PADGetIndexForPort(capture.port);
         auto* pad = index >= 0 ? PADGetSDLGamepadForIndex(index) : nullptr;
         if (pad == nullptr || SDL_GetGamepadID(pad) != capture.instance) {
+            g_rebind.active = false;
+            return;
+        }
+        if (capture.kind == RebindKind::TrickButton) {
+            g_trickButtonSaveFailed = !MotionTrick::SetTrickButton(capture.port, value);
             g_rebind.active = false;
             return;
         }
@@ -546,7 +555,9 @@ void DrawRebindPrompt() {
 
     if (g_rebind.active) {
         ImGui::TextWrapped("%s", g_rebind.label.c_str());
-        ImGui::TextUnformatted(g_rebind.kind == RebindKind::Controller
+        ImGui::TextUnformatted(g_rebind.kind == RebindKind::TrickButton
+            ? "Press a button or pull a trigger on this player's controller."
+            : g_rebind.kind == RebindKind::Controller
             ? "Press a controller button, pull a trigger, or move a stick."
             : g_rebind.kind == RebindKind::MuteHotkey
                 ? "Press a keyboard key."
@@ -562,9 +573,9 @@ void DrawRebindPrompt() {
         const bool overControl = ImGui::IsAnyItemHovered();
         if (remaining <= 0.0f) g_rebind.active = false;
         if (g_rebind.active && clear) {
-            CompleteRebind(g_rebind.kind == RebindKind::Controller ? PAD_NATIVE_BUTTON_DISABLED
+            CompleteRebind(IsGamepadRebind(g_rebind.kind) ? PAD_NATIVE_BUTTON_DISABLED
                                                                   : static_cast<uint32_t>(PAD_KEY_INVALID));
-        } else if (g_rebind.active && SDL_GetKeyboardFocus() != nullptr && g_rebind.kind != RebindKind::Controller) {
+        } else if (g_rebind.active && SDL_GetKeyboardFocus() != nullptr && !IsGamepadRebind(g_rebind.kind)) {
             int count = 0;
             const bool* keys = SDL_GetKeyboardState(&count);
             for (int i = 1; i < std::min(count, static_cast<int>(SDL_SCANCODE_COUNT)) && g_rebind.active; ++i) {
@@ -576,15 +587,19 @@ void DrawRebindPrompt() {
                 if (!overControl && g_rebind.kind != RebindKind::MuteHotkey &&
                     (mouse & ~g_rebind.mouse & (1u << (i - 1))) != 0) CompleteRebind(static_cast<uint32_t>(-i - 1));
             g_rebind.mouse = mouse;
-        } else if (g_rebind.active && SDL_GetKeyboardFocus() != nullptr && g_rebind.kind == RebindKind::Controller) {
+        } else if (g_rebind.active && SDL_GetKeyboardFocus() != nullptr && IsGamepadRebind(g_rebind.kind)) {
             auto* pad = SDL_GetGamepadFromID(g_rebind.instance);
-            if (pad != nullptr) {
+            if (pad == nullptr) {
+                g_rebind.active = false;
+            } else {
                 for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT && g_rebind.active; ++i) {
                     const bool pressed = SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(i));
                     if (pressed && !g_rebind.buttons[i]) CompleteRebind(i);
                     g_rebind.buttons[i] = pressed;
                 }
                 for (int i = 0; i < SDL_GAMEPAD_AXIS_COUNT && g_rebind.active; ++i) {
+                    if (g_rebind.kind == RebindKind::TrickButton &&
+                        i != SDL_GAMEPAD_AXIS_LEFT_TRIGGER && i != SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) continue;
                     const int value = SDL_GetGamepadAxis(pad, static_cast<SDL_GamepadAxis>(i));
                     if (std::abs(value) < 8000) g_rebind.axesReady[i] = true;
                     if (g_rebind.axesReady[i] && std::abs(value) >= 16384)
@@ -778,6 +793,24 @@ const char* TrickDirectionLabel(MotionTrick::Direction direction) {
 }
 
 void DrawMotionTrickSettings(uint32_t port) {
+    const uint32_t binding = MotionTrick::TrickButton(port);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Trick button");
+    ImGui::SameLine();
+    const std::string caption = std::string(binding == PAD_NATIVE_BUTTON_DISABLED ? "Assign button" :
+        NativeButtonForValue(binding).label) + "###trickButton";
+    if (ImGui::Button(caption.c_str())) {
+        g_trickButtonSaveFailed = false;
+        BeginRebind(RebindKind::TrickButton, 0, "Trick button");
+    }
+    if (g_trickButtonSaveFailed) ImGui::TextWrapped("Could not save the trick button to Config.toml.");
+    const int shortcut = g_shortcuts.pad;
+    if ((shortcut >= 0 && binding == static_cast<uint32_t>(shortcut)) ||
+        (shortcut == MKWiiMenu::LeftTrigger && binding == PADEncodeAxisButton(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, false)) ||
+        (shortcut == MKWiiMenu::RightTrigger && binding == PADEncodeAxisButton(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, false))) {
+        ImGui::TextWrapped("This input opens Settings. Change one of the two bindings to use it for tricks.");
+    }
+    ImGui::TextWrapped("Tap at takeoff for an upward trick. Choose a spare button or trigger. Works without motion sensors.");
     const MotionTrick::PortStatus status = MotionTrick::Status(port);
     const bool hasMotion = MotionTrick::PortHasMotion(port) && !status.sensorsUnavailable;
     bool enabled = MotionTrick::Enabled();
@@ -2134,9 +2167,10 @@ void HandleEvents(const AuroraEvent* events) noexcept {
         if (g_rebind.active && focused && input.type == SDL_EVENT_KEY_DOWN && !input.key.repeat) {
             const auto sc = input.key.scancode;
             if (sc == SDL_SCANCODE_BACKSPACE || sc == SDL_SCANCODE_DELETE)
-                CompleteRebind(g_rebind.kind == RebindKind::Controller ? PAD_NATIVE_BUTTON_DISABLED
+                CompleteRebind(IsGamepadRebind(g_rebind.kind) ? PAD_NATIVE_BUTTON_DISABLED
                                                                       : static_cast<uint32_t>(PAD_KEY_INVALID));
-            else if (g_rebind.kind != RebindKind::Controller && sc != g_shortcuts.key) CompleteRebind(sc);
+            else if (sc == SDL_SCANCODE_ESCAPE && g_rebind.kind == RebindKind::TrickButton) g_rebind.active = false;
+            else if (!IsGamepadRebind(g_rebind.kind) && sc != g_shortcuts.key) CompleteRebind(sc);
             continue;
         }
         // A normal title launch accepts the player's usual confirm as the game starts.

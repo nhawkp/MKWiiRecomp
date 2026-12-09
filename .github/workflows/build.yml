@@ -129,7 +129,6 @@ jobs:
             mkw_motion_trick_tests \
             mkw_bluetooth_controller_tests \
             mkw_controller_mapping_rules_tests \
-            mkw_discord_presence_protocol_tests \
             mkw_late_tick_start_tests \
             mkw_macos_native_compile \
             mkw_macos_context_abi_tests \

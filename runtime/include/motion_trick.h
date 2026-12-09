@@ -17,6 +17,11 @@ void SetEnabled(bool enabled) noexcept;
 int Sensitivity() noexcept;
 void SetSensitivity(int level) noexcept;
 
+// An optional physical gamepad button or trigger for this player. Pressing it
+// produces the same Up pulse as an upward flick, even on a pad without sensors.
+uint32_t TrickButton(uint32_t port) noexcept;
+bool SetTrickButton(uint32_t port, uint32_t binding);
+
 // The controller on this port reports a gyro or accelerometer of its own.
 bool PortHasMotion(uint32_t port) noexcept;
 

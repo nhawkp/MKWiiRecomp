@@ -1,5 +1,6 @@
 #include "motion_trick.h"
 
+#include "controller_button_names.h"
 #include "input_bindings.h"
 #include "runtime_config.h"
 
@@ -29,6 +30,8 @@ constexpr int kMaxResyncs = 3;
 
 struct PortState {
     SDL_JoystickID id = 0;
+    bool sensorsRequested = false;
+    bool buttonHeld = true; // require a neutral sample after setup, reconnect or reassignment
     bool gyro = false;
     bool accel = false;
     int warmup = 0;
@@ -49,6 +52,34 @@ std::atomic<int> g_sensitivity{RuntimeConfigFile::MotionTrickSensitivity(kDefaul
 
 std::mutex g_mutex;
 std::array<PortState, PAD_CHANMAX> g_ports;
+
+bool IsTrickButton(uint32_t binding) {
+    return binding == PAD_NATIVE_BUTTON_DISABLED || binding < SDL_GAMEPAD_BUTTON_COUNT ||
+           binding == PADEncodeAxisButton(SDL_GAMEPAD_AXIS_LEFT_TRIGGER, false) ||
+           binding == PADEncodeAxisButton(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, false);
+}
+
+std::array<uint32_t, PAD_CHANMAX> g_buttons = [] {
+    std::array<uint32_t, PAD_CHANMAX> buttons;
+    buttons.fill(PAD_NATIVE_BUTTON_DISABLED);
+    const auto& saved = RuntimeConfigFile::Get().trickButtons;
+    static_assert(buttons.size() == RuntimeConfigFile::kControllerPortCount);
+    for (size_t port = 0; port < buttons.size(); ++port) {
+        if (!saved[port]) continue;
+        const auto* item = ControllerNames::FindNativeButton(*saved[port]);
+        if (item && IsTrickButton(item->nativeButton)) buttons[port] = item->nativeButton;
+    }
+    return buttons;
+}();
+
+bool TrickButtonDown(SDL_Gamepad* pad, uint32_t binding, bool wasDown) {
+    if (PADIsAxisButton(binding)) {
+        // The lower release threshold keeps trigger noise from firing another trick.
+        const auto axis = static_cast<SDL_GamepadAxis>(PADAxisButtonAxis(binding));
+        return SDL_GetGamepadAxis(pad, axis) > (wasDown ? 8000 : 16383);
+    }
+    return SDL_GetGamepadButton(pad, static_cast<SDL_GamepadButton>(binding));
+}
 
 // A keyboard player keeps their controller assigned, but aurora ignores it.
 SDL_Gamepad* GamepadForPort(uint32_t port) {
@@ -72,7 +103,7 @@ uint16_t ButtonFor(Direction direction) {
 
 bool HeldByOtherPort(uint32_t port, SDL_JoystickID id) {
     for (uint32_t other = 0; other < g_ports.size(); ++other) {
-        if (other != port && g_ports[other].id == id) {
+        if (other != port && g_ports[other].id == id && g_ports[other].sensorsRequested) {
             return true;
         }
     }
@@ -84,10 +115,10 @@ void SetSensors(SDL_Gamepad* gamepad, const PortState& state, bool enabled) {
     if (state.accel) SDL_SetGamepadSensorEnabled(gamepad, SDL_SENSOR_ACCEL, enabled);
 }
 
-void Attach(uint32_t port, SDL_Gamepad* gamepad) {
+void Attach(uint32_t port, SDL_Gamepad* gamepad, bool useSensors) {
     PortState& state = g_ports[port];
     const SDL_JoystickID id = gamepad != nullptr ? SDL_GetGamepadID(gamepad) : 0;
-    if (id == state.id) {
+    if (id == state.id && state.sensorsRequested == useSensors) {
         return;
     }
     if (state.id != 0 && !HeldByOtherPort(port, state.id)) {
@@ -100,6 +131,8 @@ void Attach(uint32_t port, SDL_Gamepad* gamepad) {
         return;
     }
     state.id = id;
+    state.sensorsRequested = useSensors;
+    if (!useSensors) return;
     state.gyro = SDL_GamepadHasSensor(gamepad, SDL_SENSOR_GYRO) &&
                  SDL_SetGamepadSensorEnabled(gamepad, SDL_SENSOR_GYRO, true);
     state.accel = SDL_GamepadHasSensor(gamepad, SDL_SENSOR_ACCEL) &&
@@ -143,6 +176,24 @@ MotionSample ReadSample(SDL_Gamepad* gamepad, const PortState& state) {
 
 } // namespace
 
+uint32_t TrickButton(uint32_t port) noexcept {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return port < g_buttons.size() ? g_buttons[port] : PAD_NATIVE_BUTTON_DISABLED;
+}
+
+bool SetTrickButton(uint32_t port, uint32_t binding) {
+    if (port >= g_buttons.size() || !IsTrickButton(binding)) return false;
+    const char* name = ControllerNames::NativeButtonForValue(binding).configName;
+    if (!RuntimeConfigFile::WriteSetting("controller", "trick_button_" + std::to_string(port + 1),
+                                         RuntimeConfigFile::FormatString(name))) return false;
+    RuntimeConfigFile::Mutable().trickButtons[port] = name;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_buttons[port] = binding;
+    g_ports[port].buttonHeld = true;
+    g_ports[port].pulseFrames = 0;
+    return true;
+}
+
 bool Enabled() noexcept {
     return g_enabled.load(std::memory_order_relaxed);
 }
@@ -183,27 +234,38 @@ void Apply(PADStatus* statuses) noexcept {
 
     std::lock_guard<std::mutex> lock(g_mutex);
     for (uint32_t port = 0; port < PAD_CHANMAX; ++port) {
-        SDL_Gamepad* gamepad =
-            enabled && statuses[port].err == PAD_ERR_NONE ? GamepadForPort(port) : nullptr;
-        Attach(port, gamepad);
+        const uint32_t binding = g_buttons[port];
+        const bool useButton = binding != PAD_NATIVE_BUTTON_DISABLED;
+        SDL_Gamepad* gamepad = (enabled || useButton) && statuses[port].err == PAD_ERR_NONE
+            ? GamepadForPort(port) : nullptr;
+        Attach(port, gamepad, enabled && gamepad != nullptr);
         PortState& state = g_ports[port];
-        if (gamepad == nullptr || (!state.gyro && !state.accel)) {
-            continue;
+        if (gamepad == nullptr) continue;
+        Direction fired = Direction::None;
+        if (useButton) {
+            const bool down = TrickButtonDown(gamepad, binding, state.buttonHeld);
+            const bool accepting = !blocked && SDL_GetKeyboardFocus() != nullptr;
+            if (accepting && down && !state.buttonHeld) fired = Direction::Up;
+            state.buttonHeld = down || !accepting;
+            if (!accepting) state.pulseFrames = 0;
         }
         if (state.warmup > 0) {
             --state.warmup;
-        } else if (const MotionSample sample = ReadSample(gamepad, state);
-                   !ResyncIfStale(gamepad, state, sample, now)) {
-            state.detector.SetSensitivity(sensitivity);
-            const Direction fired = state.detector.Update(sample, now);
-            state.displayIntensity =
-                std::max(state.detector.Intensity(), state.displayIntensity * kIntensityDecay);
-            if (fired != Direction::None) {
-                state.lastTrick = fired;
-                state.lastTrickUs = now;
-                state.pulse = fired;
-                state.pulseFrames = kPulseFrames;
+        } else if (state.gyro || state.accel) {
+            const MotionSample sample = ReadSample(gamepad, state);
+            if (!ResyncIfStale(gamepad, state, sample, now)) {
+                state.detector.SetSensitivity(sensitivity);
+                const Direction flick = state.detector.Update(sample, now);
+                if (flick != Direction::None) fired = flick;
+                state.displayIntensity =
+                    std::max(state.detector.Intensity(), state.displayIntensity * kIntensityDecay);
             }
+        }
+        if (fired != Direction::None) {
+            state.lastTrick = fired;
+            state.lastTrickUs = now;
+            state.pulse = fired;
+            state.pulseFrames = kPulseFrames;
         }
         if (blocked) {
             state.pulseFrames = 0;
@@ -221,7 +283,7 @@ PortStatus Status(uint32_t port) noexcept {
     }
     std::lock_guard<std::mutex> lock(g_mutex);
     const PortState& state = g_ports[port];
-    return {state.displayIntensity, state.lastTrick, state.lastTrickUs, state.id != 0 && !state.gyro && !state.accel};
+    return {state.displayIntensity, state.lastTrick, state.lastTrickUs, state.sensorsRequested && !state.gyro && !state.accel};
 }
 
 } // namespace MotionTrick

@@ -14,6 +14,10 @@ Choose **Play** on the left to enter the game. The bottom banner shows your curr
 
 In **Controls → Settings shortcut**, choose the keyboard or controller binding, then press your preferred key, controller button, or trigger. **Escape** or **Cancel** keeps the old binding. **Default** restores that device's original shortcut. In **Graphics → Menu opacity**, adjust the buttons, dialogs, and settings backgrounds. These choices travel with your private profile. Launch with `--menu` to focus the title rail or `--play` to skip it.
 
+**Trick button.** In **Controls**, select the player with the gamepad, choose **Trick button → Assign button**, then press a spare button or pull a trigger on that gamepad. During a race, tap it at the lip of a ramp to request an upward trick. Release it before the next jump. The same input can start a wheelie on a bike. The game decides when either move is possible. This works with motionless controllers and with **Shake to trick** switched off. The D-pad and physical motion controls remain available for directional tricks.
+
+Each player's extra binding starts unassigned. Select its current name to change it, choose **Clear mapping** to remove it, or press Escape to cancel. The setting travels in the portable profile's `UserData/Config.toml`, under `[controller]` as `trick_button_1` through `trick_button_4`. For example, `trick_button_1 = "left_shoulder"` assigns Player 1's left bumper. Choose a spare input since its existing game assignment will also work.
+
 Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
 
 ## Saves and troubleshooting
