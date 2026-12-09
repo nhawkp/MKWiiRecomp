@@ -2,13 +2,15 @@
 
 # MKWiiRecomp
 
+**[Download MKWiiRecomp for Windows (x64)](https://github.com/nhawkp/MKWiiRecomp/releases/latest/download/MKWiiRecomp-win-x64.zip)** · [Release notes and source](https://github.com/nhawkp/MKWiiRecomp/releases/latest)
+
 MKWiiRecomp turns your own North American Mario Kart Wii disc into a native Windows game. Open `MKWiiRecomp.exe`, choose the disc image once, and the app builds the game on your PC. Open the same executable next time to go straight to the game. You can also add it to Steam, LaunchBox, Big Box, or another front end as a Windows application.
 
 This is an independently maintained fork of **WiiCompiled by patchzyy and contributors**. Their PowerPC translator, C++ runtime and local toolchain make the native game possible. This fork adds a standalone Windows setup, an isolated offline profile, and a controller-accessible in-game menu. [Upstream project](https://github.com/patchzyy/Wiicompiled) · [Upstream credits](https://github.com/patchzyy/Wiicompiled/blob/v0.9.6/README.md#credits)
 
 ## First run
 
-1. Get `MKWiiRecomp-win-x64.zip` from a successful **MKWiiRecomp for Windows** build and extract it to a writable folder. If GitHub gives you an artifact containing another ZIP, extract the inner ZIP as well. [Windows builds](https://github.com/nhawkp/MKWiiRecomp/actions/workflows/mkwii-recomp-windows.yml)
+1. Extract `MKWiiRecomp-win-x64.zip` to a writable folder.
 2. Open `MKWiiRecomp.exe` and choose your own clean NTSC-U disc image (`RMCE01`). Setup accepts ISO, WBFS, RVZ, GCM, GCZ, CISO and WIA. Allow about 20 GB of free space during the build.
 3. When setup finishes, the game starts. Keep the app folder together. The original disc image can be disconnected for subsequent launches.
 
