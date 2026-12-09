@@ -1,4 +1,5 @@
 #include "controller_mapping_wizard.h"
+#include "mkwii_menu.h"
 #include "controller_mapping_rules.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
@@ -446,24 +447,17 @@ void DrawSetupList() {
 }
 
 void Draw() {
-    if (!g_wizard.active) {
-        return;
-    }
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f,
-                                   viewport->Pos.y + viewport->Size.y * 0.5f),
-                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(420.0f, 0.0f), ImGuiCond_Appearing);
-    bool open = true;
-    if (ImGui::Begin("Controller setup", &open,
-                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
+    bool open = g_wizard.active;
+    if (MKWiiMenu::BeginDialog("##MKWiiControllerSetup", open)) {
+        MKWiiMenu::Heading("Controller setup");
+
         ImGui::TextUnformatted(g_wizard.deviceName.c_str());
         ImGui::Separator();
         if (g_wizard.stepIndex < kSteps.size()) {
             ImGui::Text("Step %d of %d", static_cast<int>(g_wizard.stepIndex + 1),
                         static_cast<int>(kSteps.size()));
             ImGui::Spacing();
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 400.0f);
+            ImGui::PushTextWrapPos(0);
             ImGui::TextUnformatted(kSteps[g_wizard.stepIndex].prompt);
             ImGui::PopTextWrapPos();
             ImGui::Spacing();
@@ -491,7 +485,7 @@ void Draw() {
                               [](const std::optional<std::string>& b) { return b.has_value(); });
             ImGui::Text("Captured %d of %d controls.", static_cast<int>(boundCount),
                         static_cast<int>(kSteps.size()));
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 400.0f);
+            ImGui::PushTextWrapPos(0);
             ImGui::TextDisabled("Save applies the mapping now and remembers it for future launches.");
             ImGui::PopTextWrapPos();
             ImGui::Spacing();
@@ -516,8 +510,9 @@ void Draw() {
             ImGui::Spacing();
             ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.3f, 1.0f), "%s", g_wizard.status.c_str());
         }
+        if (!open || !g_wizard.active) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
     }
-    ImGui::End();
     if (!open && g_wizard.active) {
         StopWizard();
     }

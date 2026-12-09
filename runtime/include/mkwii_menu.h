@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <utility>
+#include <string>
 
 namespace MKWiiMenu {
 
@@ -61,121 +62,247 @@ inline void SetNextStatusWindowPos(const State& menu, ImGuiDir side) {
                             ImGuiCond_Always, ImVec2(right ? 1.0f : 0.0f, bottom ? 1.0f : 0.0f));
 }
 
-inline void Brand(float side, ImFont* titleFont) {
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    ImDrawList* draw = ImGui::GetWindowDrawList();
+inline constexpr ImGuiWindowFlags Fixed = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+    ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+
+inline float Scale() {
+    const auto size = ImGui::GetMainViewport()->Size;
+    return std::clamp(std::min(size.y / 560.f, size.x / 730.f), .85f, 2.65f);
+}
+
+struct Skin {
+    int colors = 0;
+    explicit Skin(int opacity, ImFont* font) {
+        const int fill = std::clamp(opacity, 0, 100) * 255 / 100;
+        const auto color = [&](ImGuiCol id, ImU32 value) { ImGui::PushStyleColor(id, value); ++colors; };
+        color(ImGuiCol_WindowBg, IM_COL32(9, 23, 43, fill));
+        color(ImGuiCol_PopupBg, IM_COL32(13, 30, 50, fill));
+        color(ImGuiCol_ChildBg, IM_COL32(0, 0, 0, 0));
+        color(ImGuiCol_Text, IM_COL32(247, 252, 255, 255));
+        color(ImGuiCol_TextDisabled, IM_COL32(192, 210, 227, 255));
+        color(ImGuiCol_Border, IM_COL32(140, 212, 245, 138));
+        color(ImGuiCol_Separator, IM_COL32(124, 208, 243, 150));
+        color(ImGuiCol_Button, IM_COL32(22, 59, 91, fill));
+        color(ImGuiCol_FrameBg, IM_COL32(30, 65, 94, fill));
+        color(ImGuiCol_Header, IM_COL32(24, 83, 124, fill));
+        for (auto id : {ImGuiCol_ButtonHovered, ImGuiCol_FrameBgHovered, ImGuiCol_HeaderHovered})
+            color(id, IM_COL32(19, 104, 159, fill));
+        for (auto id : {ImGuiCol_ButtonActive, ImGuiCol_FrameBgActive, ImGuiCol_HeaderActive})
+            color(id, IM_COL32(17, 119, 177, fill));
+        color(ImGuiCol_NavCursor, IM_COL32(255, 211, 68, 255));
+        color(ImGuiCol_CheckMark, IM_COL32(112, 231, 255, 255));
+        color(ImGuiCol_SliderGrab, IM_COL32(88, 214, 249, 255));
+        color(ImGuiCol_SliderGrabActive, IM_COL32(255, 211, 68, 255));
+        color(ImGuiCol_ModalWindowDimBg, IM_COL32(3, 12, 25, fill / 2));
+        const float s = Scale();
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(16*s), std::round(12*s)));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(std::round(9*s), std::round(5*s)));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(std::round(8*s), std::round(6*s)));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6*s);
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 6*s);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 3*s);
+        ImGui::PushFont(font ? font : ImGui::GetFont());
+    }
+    ~Skin() { ImGui::PopFont(); ImGui::PopStyleVar(6); ImGui::PopStyleColor(colors); }
+};
+
+inline void Mark(ImDrawList* draw, ImVec2 p, float side) {
     auto v = [&](float x, float y) { return ImVec2(p.x + x * side, p.y + y * side); };
     constexpr ImU32 teal = IM_COL32(0, 235, 219, 255), amber = IM_COL32(255, 155, 24, 255);
-    draw->AddRectFilled(p, v(1, 1), IM_COL32(12, 19, 56, 240), side * .19f);
-    // Three strokes and an apex form the fork's racing-line mark.
+    draw->AddRectFilled(p, v(1, 1), IM_COL32(10, 22, 49, 245), side * .19f);
     draw->AddQuadFilled(v(.09f,.73f), v(.31f,.31f), v(.46f,.31f), v(.25f,.73f), teal);
     draw->AddQuadFilled(v(.31f,.31f), v(.45f,.31f), v(.58f,.62f), v(.46f,.63f), teal);
     draw->AddQuadFilled(v(.46f,.63f), v(.60f,.41f), v(.80f,.41f), v(.57f,.63f), teal);
     draw->AddQuadFilled(v(.73f,.41f), v(.88f,.41f), v(.76f,.73f), v(.63f,.73f), teal);
     draw->AddQuadFilled(v(.60f,.41f), v(.72f,.28f), v(.85f,.28f), v(.88f,.41f), amber);
-    ImGui::Dummy(ImVec2(side, side));
-    ImGui::SameLine();
-    constexpr const char* name = "MKWiiRecomp";
+}
+
+inline void Lettering(ImDrawList* draw, ImVec2 pos, const char* text) {
+    const float edge = std::max(1.f, std::round(Scale()));
+    const ImU32 ink = IM_COL32(5, 14, 28, 230);
+    draw->AddText({pos.x-edge, pos.y}, ink, text);
+    draw->AddText({pos.x+edge, pos.y}, ink, text);
+    draw->AddText({pos.x, pos.y-edge}, ink, text);
+    draw->AddText({pos.x, pos.y+edge}, ink, text);
+    draw->AddText(pos, IM_COL32(250, 254, 255, 255), text);
+}
+
+inline void Brand(float side, ImFont* titleFont) {
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    Mark(ImGui::GetWindowDrawList(), p, side);
     ImGui::PushFont(titleFont ? titleFont : ImGui::GetFont());
-    const bool headingFits = ImGui::CalcTextSize(name).x <= ImGui::GetContentRegionAvail().x;
-    if (!headingFits) ImGui::PopFont();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(name);
-    if (headingFits) ImGui::PopFont();
+    constexpr const char* name = "MKWiiRecomp";
+    const bool big = ImGui::CalcTextSize(name).x + side + gap <= ImGui::GetContentRegionAvail().x;
+    if (!big) ImGui::PopFont();
+    const ImVec2 text = ImGui::CalcTextSize(name);
+    const float height = std::max(side, text.y);
+    Lettering(ImGui::GetWindowDrawList(), {p.x + side + gap, p.y + (height-text.y)*.5f}, name);
+    ImGui::Dummy({side + gap + text.x, height});
+    if (big) ImGui::PopFont();
+}
+
+// Keep ImGui's button hit testing and navigation, then paint an original slanted race plate.
+inline bool RaceButton(const char* label, ImVec2 size, bool selected = false) {
+    if (size.x <= 0) size.x = std::max(1.f, ImGui::GetContentRegionAvail().x);
+    const ImVec4 normal = ImGui::GetStyleColorVec4(ImGuiCol_Button);
+    ImGui::PushID(label);
+    for (auto id : {ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive, ImGuiCol_NavCursor})
+        ImGui::PushStyleColor(id, ImVec4(0, 0, 0, 0));
+    const bool pressed = ImGui::Button("##action", size);
+    ImGui::PopStyleColor(4);
+    const bool hot = ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+    const float cut = std::min((b.y-a.y)*.24f, (b.x-a.x)*.12f);
+    const ImVec2 corners[] = {{a.x+cut,a.y+1},{b.x-1,a.y+1},{b.x-cut,b.y-1},{a.x+1,b.y-1}};
+    d->AddConvexPolyFilled(corners, 4, hot || selected ? ImGui::GetColorU32(ImGuiCol_ButtonHovered)
+                                                       : ImGui::GetColorU32(normal));
+    const ImU32 edge = hot ? IM_COL32(255, 216, 79, 255) :
+                       selected ? IM_COL32(93, 228, 254, 255) : IM_COL32(168, 219, 238, 174);
+    d->AddPolyline(corners, 4, edge, ImDrawFlags_Closed, (hot ? 2.3f : 1.15f)*Scale());
+    d->AddQuadFilled({a.x+cut+2,a.y+3},{a.x+cut+5*Scale(),a.y+3},
+                     {a.x+5*Scale(),b.y-3},{a.x+2,b.y-3},edge);
+    const auto t = ImGui::CalcTextSize(label);
+    Lettering(d, {std::floor((a.x+b.x-t.x)*.5f), std::floor((a.y+b.y-t.y)*.5f)}, label);
+    ImGui::PopID();
+    return pressed;
+}
+
+inline void Heading(const char* label, ImFont* titleFont = nullptr) {
+    ImGui::PushFont(titleFont ? titleFont : ImGui::GetFont());
+    const auto p = ImGui::GetCursorScreenPos();
+    auto* d = ImGui::GetWindowDrawList();
+    const float h = ImGui::GetTextLineHeight(), w = h * .18f;
+    d->AddQuadFilled({p.x+w,p.y+2},{p.x+2*w,p.y+2},{p.x+w,p.y+h-2},{p.x,p.y+h-2},
+                     IM_COL32(75, 216, 249, 255));
+    Lettering(d, {p.x+w*3,p.y}, label);
+    ImGui::Dummy({ImGui::CalcTextSize(label).x+w*3,h});
+    ImGui::PopFont();
+    ImGui::Separator();
+}
+
+inline bool BeginDialog(const char* id, bool& open) {
+    if (!open && !ImGui::IsPopupOpen(id)) return false;
+    if (open && !ImGui::IsPopupOpen(id)) ImGui::OpenPopup(id);
+    const auto* v = ImGui::GetMainViewport();
+    const float w = std::min(v->Size.x - 12.f, std::max(320.f*Scale(), v->Size.x*.70f));
+    ImGui::SetNextWindowPos(v->GetCenter(), ImGuiCond_Always, {.5f,.5f});
+    ImGui::SetNextWindowSizeConstraints({w,std::min(v->Size.y*.36f,170.f*Scale())},
+                                        {w,std::max(1.f,v->Size.y-12.f)});
+    if (!ImGui::BeginPopupModal(id, &open, Fixed | ImGuiWindowFlags_AlwaysAutoResize)) return false;
+    ImGui::SetWindowFontScale(Scale());
+    return true;
+}
+
+inline bool Confirm(const char* id, bool& open, ImFont* titleFont, const char* title,
+                    const char* message, const char* cancel, const char* accept) {
+    if (!BeginDialog(id, open)) return false;
+    Heading(title, titleFont);
+    ImGui::Spacing();
+    ImGui::TextWrapped("%s", message);
+    ImGui::Spacing();
+    const ImVec2 size((ImGui::GetContentRegionAvail().x-ImGui::GetStyle().ItemSpacing.x)*.5f,
+                      ImGui::GetTextLineHeight()*1.9f);
+    if (ImGui::IsWindowAppearing()) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
+    if (RaceButton(cancel,size)) open = false;
+    ImGui::SameLine();
+    const bool accepted = RaceButton(accept,size);
+    if (accepted) open = false;
+    if (!open) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    return accepted;
+}
+
+inline float DrawHint(const std::string& shortcut, ImFont* titleFont) {
+    const auto* v = ImGui::GetMainViewport();
+    const float gap = std::round(9.f*Scale());
+    ImGui::SetNextWindowPos({v->Pos.x+gap,v->Pos.y+v->Size.y-gap},ImGuiCond_Always,{0,1});
+    ImGui::SetNextWindowSizeConstraints({std::max(1.f,v->Size.x-2*gap),1},
+                                        {std::max(1.f,v->Size.x-2*gap),v->Size.y});
+    ImGui::Begin("##MKWiiStartHelp", nullptr, Fixed | ImGuiWindowFlags_AlwaysAutoResize |
+                 ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::SetWindowFontScale(Scale());
+    ImGui::PushFont(titleFont ? titleFont : ImGui::GetFont());
+    ImGui::TextWrapped("%s", shortcut.c_str());
+    ImGui::PopFont();
+    ImGui::TextWrapped("Click Settings in the top-right corner.");
+    const float height = ImGui::GetWindowHeight()+gap;
+    ImGui::End();
+    return height;
 }
 
 template<class Quit>
 void Choices(State& menu, bool horizontal, bool focus, Quit quit) {
-    const float line = ImGui::GetTextLineHeight();
-    const float width = horizontal
-        ? std::max(1.0f, (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 4) / 5)
-        : -1.0f;
-    const ImVec2 size(width, line * (horizontal ? 1.65f : 2.15f));
-    if (focus) {
-        ImGui::SetKeyboardFocusHere();
-        ImGui::SetNavCursorVisible(true);
-    }
-    if (ImGui::Button(menu.title ? "Play" : "Resume", size)) menu.SetVisible(false);
-    for (const auto& [label, page] : Sections) {
+    const float gap = ImGui::GetStyle().ItemSpacing.x;
+    const float width = horizontal ? std::max(1.f,(ImGui::GetContentRegionAvail().x-gap*4)/5) : -1.f;
+    const bool compact = ImGui::GetMainViewport()->Size.y <= 360.f;
+    const ImVec2 size(width, ImGui::GetTextLineHeight()*(horizontal || compact ? 1.65f : 1.86f));
+    if (focus) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
+    if (RaceButton(menu.title ? "Play" : "Resume",size)) menu.SetVisible(false);
+    for (const auto& [label,page] : Sections) {
         if (horizontal) ImGui::SameLine();
-        if (ImGui::Button(label, size)) menu.Open(page);
+        if (RaceButton(label,size,menu.page == page)) menu.Open(page);
     }
     if (horizontal) ImGui::SameLine();
-    if (ImGui::Button("Quit", size)) {
-        menu.passThrough = false;
-        quit();
-    }
+    if (RaceButton("Quit",size)) { menu.passThrough = false; quit(); }
 }
 
-// Only native controls are drawn here. The game's own title sequence or race
-// continues rendering behind them. This layer owns no footage or game textures.
 template<class Settings, class Quit>
-void Draw(State& menu, ImFont* bodyFont, ImFont* titleFont, Settings settings, Quit quit) {
+void Draw(State& menu, ImFont* titleFont, const std::string& shortcut, Settings settings, Quit quit) {
     if (!menu.visible) return;
-    const ImGuiViewport* view = ImGui::GetMainViewport();
-    const float scale = std::clamp(view->Size.y / 680.0f, 1.0f, 1.5f);
-    const float margin = std::clamp(view->Size.y * .028f, 7.0f, 27.0f);
-    const ImVec2 origin(view->Pos.x + margin, view->Pos.y + margin);
-    const float width = std::max(1.0f, view->Size.x - 2 * margin);
-    const float height = std::max(1.0f, view->Size.y - 2 * margin);
-    const float railWidth = std::min(width, std::clamp(view->Size.x * .29f, 222.0f, 370.0f));
-    const bool title = menu.title, home = menu.page == Page::Home;
-    const bool focus = std::exchange(menu.focus, false);
-    const ImGuiWindowFlags fixed = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
-        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
-    ImGui::PushFont(bodyFont ? bodyFont : ImGui::GetFont());
-    const float line = ImGui::GetFont()->FontSize * scale;
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(9, 22, 41, 180));
-    ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(146, 222, 219, 102));
-    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(25, 56, 73, 136));
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, IM_COL32(22, 107, 113, 218));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, IM_COL32(17, 130, 125, 226));
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, IM_COL32(255, 183, 67, 255));
-    // ImGui truncates constrained window sizes before comparing their scroll extents.
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(std::round(margin), std::round(margin * .84f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale);
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 5.0f * scale);
-    float bottom = origin.y;
-    if (!title || home) {
-        const bool oneLine = !title && width > line * 38;
-        const float navWidth = title ? railWidth : width;
-        ImGui::SetNextWindowPos(title ? ImVec2(origin.x, view->Pos.y + view->Size.y * .5f) : origin,
-            ImGuiCond_Always, title ? ImVec2(0, .5f) : ImVec2(0, 0));
-        ImGui::SetNextWindowSizeConstraints(ImVec2(navWidth, 1), ImVec2(navWidth, height));
+    const auto* view = ImGui::GetMainViewport();
+    const float s = Scale(), gap = std::round(10*s);
+    const float width = std::max(1.f,view->Size.x-2*gap);
+    const bool home = menu.page == Page::Home, title = menu.title;
+    const bool focus = std::exchange(menu.focus,false);
+    float bottom = view->Pos.y;
+    if (title && home) {
+        const float footer = DrawHint(shortcut,titleFont);
+        const float railWidth = std::min(width,std::clamp(view->Size.x*.31f,216.f*s,370.f*s));
+        ImGui::SetNextWindowPos(view->Pos, ImGuiCond_Always);
+        ImGui::SetNextWindowSize({railWidth,view->Size.y},ImGuiCond_Always);
+        if (focus) ImGui::SetNextWindowFocus();
+        if (ImGui::Begin("##MKWiiTitleRail",nullptr,Fixed|ImGuiWindowFlags_NoBackground|ImGuiWindowFlags_NoScrollbar)) {
+            ImGui::SetWindowFontScale(s);
+            const float available = std::max(1.f,view->Size.y-footer-2*ImGui::GetStyle().WindowPadding.y-gap);
+            if (ImGui::BeginChild("TitleActions", {0, available}, ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground)) {
+                const float line = ImGui::GetTextLineHeight(), space = ImGui::GetStyle().ItemSpacing.y;
+                const float group = line*(1.8f+5*1.86f)+space*6;
+                if (available > group) ImGui::SetCursorPosY(std::floor((available-group)*.5f));
+                Brand(line*1.8f,titleFont);
+                Choices(menu,false,focus,quit);
+            }
+            ImGui::EndChild();
+        }
+        ImGui::End();
+    } else if (!title) {
+        ImGui::SetNextWindowPos({view->Pos.x+gap,view->Pos.y+gap},ImGuiCond_Always);
+        ImGui::SetNextWindowSizeConstraints({width,1},{width,std::max(1.f,view->Size.y-2*gap)});
         if (focus && home) ImGui::SetNextWindowFocus();
-        if (ImGui::Begin(title ? "##MKWiiTitleRail" : "##MKWiiPlayBar", nullptr,
-                         fixed | ImGuiWindowFlags_AlwaysAutoResize)) {
-            ImGui::SetWindowFontScale(scale);
-            Brand(line * (title ? 1.92f : 1.65f), titleFont);
-            if (oneLine) ImGui::SameLine(0, margin * 1.4f);
-            else { ImGui::Spacing(); ImGui::Separator(); ImGui::Spacing(); }
-            Choices(menu, !title, focus && home, quit);
+        if (ImGui::Begin("##MKWiiPlayBar",nullptr,Fixed|ImGuiWindowFlags_AlwaysAutoResize)) {
+            ImGui::SetWindowFontScale(s);
+            const float line = ImGui::GetTextLineHeight();
+            Brand(line*1.55f,titleFont);
+            if (width > line*43) ImGui::SameLine(0,gap*1.5f);
+            Choices(menu,true,focus && home,quit);
         }
         bottom = ImGui::GetWindowPos().y + ImGui::GetWindowHeight();
         ImGui::End();
     }
     if (!home && menu.visible) {
-        const float y = title ? origin.y : bottom + margin * .5f;
-        const float panel = std::min(width, std::clamp(view->Size.x * .64f, 430.0f, 720.0f));
-        ImGui::SetNextWindowPos(ImVec2(origin.x, y), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(ImVec2(panel, std::max(1.0f,
-            std::min(line * 23.5f, view->Pos.y + view->Size.y - margin - y))), ImGuiCond_Always);
+        const float y = bottom + gap;
+        ImGui::SetNextWindowPos({view->Pos.x+gap,y},ImGuiCond_Always);
+        ImGui::SetNextWindowSize({width,std::max(1.f,view->Pos.y+view->Size.y-gap-y)},ImGuiCond_Always);
         if (focus) ImGui::SetNextWindowFocus();
-        if (ImGui::Begin("##MKWiiSettings", nullptr, fixed)) {
-            ImGui::SetWindowFontScale(scale);
-            if (focus) {
-                ImGui::SetScrollY(0);
-                ImGui::SetKeyboardFocusHere();
-                ImGui::SetNavCursorVisible(true);
-            }
-            if (ImGui::Button("Back")) menu.Back();
+        if (ImGui::Begin("##MKWiiSettings",nullptr,Fixed)) {
+            ImGui::SetWindowFontScale(s);
+            if (focus) { ImGui::SetScrollY(0); ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
+            if (RaceButton("Back",{ImGui::GetTextLineHeight()*4,ImGui::GetTextLineHeight()*1.6f})) menu.Back();
             else {
-                ImGui::SameLine();
-                ImGui::AlignTextToFramePadding();
-                for (const auto& [label, page] : Sections)
-                    if (menu.page == page) ImGui::TextColored(ImVec4(.40f,.98f,.89f,1), "%s", label);
-                ImGui::Separator();
-                ImGui::PushItemWidth(std::min(230.0f * scale, ImGui::GetContentRegionAvail().x * .40f));
+                ImGui::SameLine(0,gap*1.6f);
+                for (const auto& [label,page] : Sections) if (menu.page == page) Heading(label,titleFont);
+                ImGui::PushItemWidth(std::min(ImGui::GetContentRegionAvail().x*.48f,370*s));
                 ImGui::PushTextWrapPos(0);
                 settings(menu.page);
                 ImGui::PopTextWrapPos();
@@ -184,9 +311,6 @@ void Draw(State& menu, ImFont* bodyFont, ImFont* titleFont, Settings settings, Q
         }
         ImGui::End();
     }
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(6);
-    ImGui::PopFont();
 }
 
 } // namespace MKWiiMenu

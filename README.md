@@ -16,13 +16,15 @@ The package includes the build tools. Offline play creates its own writable NAND
 
 ## Game settings
 
-The game’s own title sequence plays behind a translucent menu on the left. Choose **Play** to dismiss it. Once you enter play, opening settings reveals a toolbar along the top. Graphics, audio and controls open beneath it, leaving the race visible.
+The title sequence plays behind a full-height, clear navigation rail. The bottom of the screen shows your current shortcuts until you choose **Play**. During play, the shortcuts open a top toolbar. **Graphics**, **Audio**, and **Controls** each open a full-size settings page.
 
-| Input | Open settings | Navigate and return |
+| Input | Default shortcut | Navigation |
 | --- | --- | --- |
-| Mouse | Move to the top-right corner and click **Settings** | Click a setting, **Back**, or **Resume** |
-| Keyboard | **F10** | Tab or arrows to navigate, Enter to select, Escape to go back, F10 to resume |
-| SDL gamepad with clickable sticks | Hold one stick button and click the other (L3 + R3) | D-pad or left stick to move, bottom face button to select, right face button to go back |
+| Mouse | Move to the top right and click **Settings** | Click a button, **Back**, or **Resume** |
+| Keyboard | **F10** | Use Tab or the arrows, Enter to select, and Escape to go back |
+| SDL gamepad | Hold one stick click and press the other (**L3 + R3**) | Use the D-pad or left stick, the bottom face button to select, and the right face button to go back |
+
+In **Controls → Settings shortcut**, select the keyboard or controller binding and press the new input. Controllers can use a single button or trigger. **Default** restores that input's original shortcut. In **Graphics → Menu opacity**, adjust the button and panel backgrounds from 0% to 100%. The title rail stays clear at every setting. Both preferences are saved with the portable profile.
 
 A shortcut can use `--menu` to start with the title menu focused. For a direct cabinet launch, `--play` skips the title overlay and requires a completed setup. All modes use the same executable and saves. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
 

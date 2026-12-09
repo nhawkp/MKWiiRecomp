@@ -19,10 +19,10 @@ $includes = @("$runtime/include", "$runtime/src", $workspace, "$workspace/aurora
 $envPath = $env:PATH
 try {
     $env:PATH = "$toolchain/bin;$toolchain/x86_64-w64-mingw32/bin;$envPath"
-    & $cxx -std=c++20 -DTARGET_PC -DSDL_MAIN_HANDLED @includes -fsyntax-only "$runtime/src/settings_overlay.cpp"
+    & $cxx -std=c++20 -DTARGET_PC -DSDL_MAIN_HANDLED @includes -fsyntax-only "$runtime/src/settings_overlay.cpp" "$runtime/src/controller_mapping_wizard.cpp"
     if ($LASTEXITCODE) { throw 'The native game overlay failed to compile against the packaged runtime.' }
     $program = Join-Path $OutputDirectory 'native-menu-test.exe'
-    & $cxx -std=c++20 -O1 "-I$imgui" "-I$runtime/include" "$PSScriptRoot/Tests/NativeMenu.cpp" "$imgui/imgui.cpp" "$imgui/imgui_draw.cpp" "$imgui/imgui_tables.cpp" "$imgui/imgui_widgets.cpp" -o $program
+    & $cxx -std=c++20 -O1 "-I$imgui" "-I$sdl" "-I$runtime/include" "$PSScriptRoot/Tests/NativeMenu.cpp" "$imgui/imgui.cpp" "$imgui/imgui_draw.cpp" "$imgui/imgui_tables.cpp" "$imgui/imgui_widgets.cpp" -o $program
     if ($LASTEXITCODE) { throw 'Could not compile the game-independent native menu test.' }
     & $program
     if ($LASTEXITCODE) { throw "Native menu test failed with exit code $LASTEXITCODE." }
