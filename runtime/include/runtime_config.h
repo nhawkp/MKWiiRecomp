@@ -107,6 +107,7 @@ struct RuntimeUserConfig {
     std::optional<int32_t> motionTrickSensitivity;
     std::optional<int32_t> muteHotkey;
     std::map<std::string, std::string> controllerExpressions;
+    std::optional<int32_t> menuKey, menuButton, menuOpacity;
 };
 
 namespace RuntimeConfigFile {
@@ -417,6 +418,9 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     if (const auto value = FindConfigInt(document, "controller", "motion_trick_sensitivity"); value && *value >= 1 && *value <= 5) {
         config.motionTrickSensitivity = *value;
     }
+    config.menuKey = FindConfigInt(document, "menu", "keyboard_scancode");
+    config.menuButton = FindConfigInt(document, "menu", "controller_button");
+    config.menuOpacity = FindConfigInt(document, "menu", "opacity");
     if (auto value = FindConfigInt(document, "audio", "mute_key")) {
         config.muteHotkey = *value;
     }

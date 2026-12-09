@@ -1,0 +1,39 @@
+# MKWiiRecomp for Windows
+
+Extract the complete Windows x64 ZIP into a writable folder with about 20 GB free during setup. Run `MKWiiRecomp.exe` and choose your own clean NTSC-U (`RMCE01`) Mario Kart Wii image. ISO, GCM, GCZ, CISO, WBFS, WIA and RVZ are supported. Setup validates the disc ID and uses the included WiiCompiled 0.9.6 toolchain to extract, translate and compile the base game locally. The game starts after a successful build. Subsequent launches use that build, even with the original image disconnected.
+
+## Launch from any front end
+
+Double-click `MKWiiRecomp.exe` or point your front end at that same executable. No arguments are needed. The first run opens setup. Later runs start the game immediately, and the launcher stays running until the game exits.
+
+In LaunchBox or Big Box, add the executable as a Windows game with the emulator option turned off. A cabinet can optionally pass `--play` to exit with an error if setup is incomplete. Any front end can use this switch.
+
+## In-game menu
+
+Choose **Play** on the left to enter the game. The bottom banner shows your current keyboard and controller shortcuts. During play, press **F10**, click both sticks together (**L3 + R3**), or right-click to open the toolbar. Choose **Graphics**, **Audio**, or **Controls** to change settings, or **Resume** to return to play.
+
+In **Controls → Settings shortcut**, choose the keyboard or controller binding, then press your preferred key, controller button, or trigger. **Escape** or **Cancel** keeps the old binding. **Default** restores that device's original shortcut. In **Graphics → Menu opacity**, adjust the buttons, dialogs, and settings backgrounds. These choices travel with your private profile. Launch with `--menu` to focus the title rail or `--play` to skip it.
+
+Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
+
+## Saves and troubleshooting
+
+The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.
+
+## Build the Windows package
+
+From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64 environment, run `./Package.ps1`. The script downloads the pinned upstream setup, verifies its SHA-256, bundles the disc reader and its runtimes from that release, and creates `dist\MKWiiRecomp-win-x64.zip`. To reuse a downloaded copy, run `./Package.ps1 -SetupFile 'F:\Downloads\WiiCompiled-Setup.exe'`. Only the packaging machine needs the SDK. Disc images, extracted game assets, native game executables generated from a disc, and user profiles do not belong in the distribution.
+
+## Race and save acceptance test
+
+On a fresh Windows 10/11 x64 PC with a supported GPU and neither Dolphin nor Wheel Wizard installed, extract the ZIP into an empty writable folder. Before opening the game, open PowerShell in that folder and run the included test.
+
+```powershell
+.\Tools\Test-OfflineRace.ps1 -AppDirectory .
+```
+
+Choose your own RMCE01 disc, finish a Luigi Circuit Time Trial, note the time, and exit the game. The script checks the private save and relaunches the same executable. Open the same license and read the best time back from the game. The test compares the two times, checks the save headers, and verifies that the second launch reused the original build. It writes the result under `OfflineData\LauncherLogs`.
+
+## Source and credits
+
+MKWiiRecomp is an independently maintained GPL v3 fork. Patchzyy and the WiiCompiled contributors wrote the PowerPC translator, runtime and toolchain. This fork supplies the Windows launcher, native menu and project mark. The GitHub Actions run that produced a ZIP links to its exact source commit. The package includes the license texts under `Licenses`. [MKWiiRecomp source](https://github.com/nhawkp/MKWiiRecomp) · [Third-party credits](https://github.com/nhawkp/MKWiiRecomp/blob/main/THIRD-PARTY-NOTICES.md) · [Upstream WiiCompiled 0.9.6](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)
