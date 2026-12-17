@@ -24,6 +24,8 @@ try {
 $overrides = [ordered]@{
     'BuildWorkspace/LocalBuild.ps1' = 'Launcher/LocalBuild.ps1'
     'BuildWorkspace/runtime/src/product/base_product.cpp' = 'runtime/src/product/base_product.cpp'
+    'BuildWorkspace/runtime/src/main.cpp' = 'runtime/src/main.cpp'
+    'BuildWorkspace/runtime/include/windows_gamepads.h' = 'runtime/include/windows_gamepads.h'
     'BuildWorkspace/runtime/src/settings_overlay.cpp' = 'runtime/src/settings_overlay.cpp'
     'BuildWorkspace/runtime/src/motion_trick.cpp' = 'runtime/src/motion_trick.cpp'
     'BuildWorkspace/runtime/include/motion_trick.h' = 'runtime/include/motion_trick.h'

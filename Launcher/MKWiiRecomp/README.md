@@ -20,6 +20,22 @@ Each player's extra binding starts unassigned. Select its current name to change
 
 Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
 
+## Windows handhelds
+
+The game uses the controller that Windows exposes. Start with the handheld in its gamepad mode. You can tap **Controls** on the title menu to check which device is assigned to **Player 1**.
+
+| Handheld | What to check |
+| --- | --- |
+| Lenovo Legion Go 8APU1 | Slide the right controller's FPS switch to **OFF**. Attach both controllers or detach both for a single XInput pad. Detaching only one puts the pair in dual DirectInput mode. Check controller firmware in Legion Space with both controllers attached. [Lenovo guide](https://download.lenovo.com/pccbbs/pubs/legion_go_8apu1/user_guide/en/index.html) · [Controller settings](https://support.lenovo.com/us/en/solutions/ht515677-introduction-to-legion-go-8apu1) |
+| ASUS ROG Ally / Ally X | In Command Center, enable **Embedded Controller** and select **Gamepad Mode** for the built-in controls. [ASUS support](https://rog.asus.com/support/faq/1050046/) |
+| MSI Claw | Open **Quick Settings → Control Mode → GamePad Mode**. [MSI guide](https://us.msi.com/Handheld/Claw-Guide) |
+
+If the game detects a single pad on a new profile, it uses Player 1 even if Windows assigned a higher slot. Saved player choices take priority. If **Player 1** shows **None**, **Keyboard and mouse**, or a different device, open the list and select your controller. It may be named **XInput Controller** or **Windows XInput**.
+
+When SDL finds no gamepads, MKWiiRecomp checks all four Windows XInput slots automatically. If the device appears but does not respond, try **Controls → Use Windows Raw Input** and restart the game. Recheck Player 1 because Windows may give the device a different name. To revert, clear the checkbox and restart. With the game closed you can also set `windows_raw_input = false` under `[controller]` in `OfflineData/UserData/Config.toml`.
+
+If input still fails, check whether the buttons respond in the Windows game controller panel (`joy.cpl`). Include the handheld model, controller mode, Player 1 device name, and whether the title menu or the race responds when reporting a problem. For a Legion Go, include the controller firmware versions shown in Legion Space.
+
 ## Saves and troubleshooting
 
 The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.

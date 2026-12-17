@@ -102,6 +102,7 @@ struct RuntimeUserConfig {
     // configs written before per-port bindings keep applying to every port unchanged.
     std::array<std::array<std::optional<std::string>, 12>, 4> controllerPortButtons;
     std::optional<bool> rumbleEnabled;
+    std::optional<bool> windowsRawInput;
     // Shake a motion controller to press the D-pad, like shaking a Wii Remote.
     std::optional<bool> motionTrick;
     std::optional<int32_t> motionTrickSensitivity;
@@ -415,6 +416,7 @@ inline RuntimeUserConfig ParseConfigDocument(const toml::value& document) {
     }
 
     config.rumbleEnabled = FindConfigValue<bool>(document, "controller", "rumble");
+    config.windowsRawInput = FindConfigValue<bool>(document, "controller", "windows_raw_input");
     config.motionTrick = FindConfigValue<bool>(document, "controller", "motion_trick");
     for (size_t port = 0; port < config.trickButtons.size(); ++port) {
         config.trickButtons[port] = FindConfigValue<std::string>(document, "controller", "trick_button_" + std::to_string(port + 1));
@@ -808,6 +810,12 @@ inline bool RumbleEnabled(bool fallback = true) {
 inline bool SetRumbleEnabled(bool value) {
     Mutable().rumbleEnabled = value;
     return WriteSetting("controller", "rumble", value ? "true" : "false");
+}
+
+inline bool SetWindowsRawInput(bool value) {
+    if (!WriteSetting("controller", "windows_raw_input", value ? "true" : "false")) return false;
+    Mutable().windowsRawInput = value;
+    return true;
 }
 
 inline bool MotionTrickEnabled(bool fallback = false) {

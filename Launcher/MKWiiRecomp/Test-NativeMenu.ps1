@@ -51,4 +51,13 @@ try {
     if ($LASTEXITCODE -or (Get-Content -LiteralPath $config -Raw) -notmatch 'rumble\s*=\s*false') {
         throw 'Trick binding persistence or preservation of the existing profile failed.'
     }
+    $windowsTest = Join-Path $profile 'windows-gamepad-test.exe'
+    & $cxx -std=c++20 -O1 -DTARGET_PC -DSDL_MAIN_HANDLED @includes "$PSScriptRoot/Tests/WindowsGamepads.cpp" "$sdlNative/lib/libSDL3.dll.a" -lshell32 -lole32 -luuid -o $windowsTest
+    if ($LASTEXITCODE) { throw 'Could not compile the Windows gamepad test.' }
+    & $windowsTest
+    if ($LASTEXITCODE) { throw 'Windows gamepad input test failed.' }
+    & $windowsTest --reload
+    if ($LASTEXITCODE -or (Get-Content -LiteralPath $config -Raw) -notmatch 'rumble\s*=\s*false') {
+        throw 'Windows gamepad preference or existing profile was lost.'
+    }
 } finally { $env:PATH = $envPath }

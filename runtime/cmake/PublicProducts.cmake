@@ -212,7 +212,9 @@ function(mkw_configure_product target)
     endif()
 
     if(MKW_PLATFORM_WINDOWS)
+        # MinGW's unversioned xinput import library targets the legacy DirectX runtime.
         target_link_libraries(${target} PRIVATE
+            $<IF:$<BOOL:${MINGW}>,xinput1_4,xinput>
             dbghelp user32 winmm ws2_32 iphlpapi secur32 crypt32 windowsapp bthprops)
 
         set_target_properties(${target} PROPERTIES WIN32_EXECUTABLE TRUE)

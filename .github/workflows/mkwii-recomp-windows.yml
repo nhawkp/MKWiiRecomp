@@ -6,6 +6,8 @@ on:
       - 'Launcher/MKWiiRecomp/**'
       - 'Launcher/LocalBuild.ps1'
       - 'Launcher/WiiCompiled.Setup.Common/**'
+      - 'runtime/src/main.cpp'
+      - 'runtime/include/windows_gamepads.h'
       - 'runtime/src/settings_overlay.cpp'
       - 'runtime/src/motion_trick.cpp'
       - 'runtime/include/motion_trick.h'

@@ -34,6 +34,10 @@ To trick with a regular gamepad, open **Controls**, select your player, and choo
 
 A shortcut can use `--menu` to start with the title menu focused. For a direct cabinet launch, `--play` skips the title overlay and requires a completed setup. All modes use the same executable and saves. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
 
+## Windows handhelds
+
+Select Gamepad mode before starting. On the original Legion Go, switch FPS off and keep both controllers attached or both detached. In **Controls**, check the device shown for **Player 1**. If the pad appears but its buttons do nothing, try **Use Windows Raw Input**, then close and reopen the game. [Handheld setup and troubleshooting](Launcher/MKWiiRecomp/README.md#windows-handhelds)
+
 ## What is distributed
 
 The public package contains the launcher, build tools, runtime sources and third-party notices. The North American game executable and game assets are produced from the player's disc on their own PC. Disc images, extracted Nintendo data, keys, player saves and disc-derived binaries belong outside the repository, release packages and issue attachments. The packaging job starts from a pinned public WiiCompiled toolkit and checks both its embedded payload and the final ZIP.
