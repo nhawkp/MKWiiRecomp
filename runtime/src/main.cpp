@@ -40,6 +40,7 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <dbghelp.h>
+#include <SDL3/SDL_hints.h>
 #else
 #include <fcntl.h>
 #include <signal.h>
@@ -1477,6 +1478,11 @@ int RuntimeMain(int argc, char** argv) {
         // SDL reads its device hints when the joystick subsystem starts, which
         // aurora_initialize does.
         Wiimote::ConfigureSdlHints(RuntimeConfigFile::WiiRemotesEnabled());
+#if defined(_WIN32)
+        if (RuntimeConfigFile::Get().windowsRawInput.value_or(false)) {
+            SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "1");
+        }
+#endif
 
         const AuroraInfo auroraInfo = aurora_initialize(0, nullptr, &auroraConfig);
         if (auroraInfo.initializationStatus != AURORA_INITIALIZATION_SUCCESS) {

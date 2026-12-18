@@ -18,6 +18,7 @@
 #include <filesystem>
 #include "runtime_log.h"
 #include "wiimote_host.h"
+#include "windows_gamepads.h"
 
 #include <imgui.h>
 #include <backends/imgui_impl_sdl3.h>
@@ -96,6 +97,11 @@ bool g_exitPromptOpen = false;
 bool g_restartPromptOpen = false;
 bool g_rumbleEnabled = RuntimeConfigFile::RumbleEnabled(true);
 int g_controllerPort = 0;
+#if defined(_WIN32)
+WindowsGamepads::XInputFallback g_xinput;
+const bool g_rawInputAtLaunch = RuntimeConfigFile::Get().windowsRawInput.value_or(false);
+bool g_rawInputSaveFailed = false;
+#endif
 float g_resolutionScale = RuntimeConfigFile::ResolutionMultiplier(1.0f);
 int g_audioVolumePercent = static_cast<int>(std::lround(RuntimeConfigFile::AudioVolume(1.0f) * 100.0f));
 int g_musicVolumePercent = static_cast<int>(std::lround(RuntimeConfigFile::MusicVolume(1.0f) * 100.0f));
@@ -1148,8 +1154,25 @@ void DrawControllerSettings() {
         anyRemote |= Wiimote::Slot(player).attached;
     }
     if (PADCount() == 0 && !anyRemote) {
+#if defined(_WIN32)
+        ImGui::TextWrapped("No gamepad detected. On a handheld, select Gamepad mode. On Legion Go, switch FPS off and attach both controllers.");
+#else
         ImGui::TextDisabled("No controller detected. Plug one in, or pair a Wii Remote below.");
+#endif
     }
+#if defined(_WIN32)
+    bool rawInput = RuntimeConfigFile::Get().windowsRawInput.value_or(false);
+    if (ImGui::Checkbox("Use Windows Raw Input", &rawInput)) {
+        g_rawInputSaveFailed = !RuntimeConfigFile::SetWindowsRawInput(rawInput);
+    }
+    if (g_rawInputSaveFailed) {
+        ImGui::TextWrapped("Could not save the input setting to Config.toml.");
+    } else if (rawInput != g_rawInputAtLaunch) {
+        ImGui::TextWrapped("Restart MKWiiRecomp to apply the controller change.");
+    } else {
+        ImGui::TextWrapped("Try this if a gamepad appears but doesn't respond. Changes apply after restart.");
+    }
+#endif
 
     const uint32_t port = static_cast<uint32_t>(g_controllerPort);
     ImGui::SeparatorText(("Player " + std::to_string(port + 1)).c_str());
@@ -1164,7 +1187,7 @@ void DrawControllerSettings() {
         DrawKeyboardSettings(port);
     } else if (PADGetIndexForPort(port) < 0) {
         if (!remote.attached) {
-            ImGui::TextDisabled("No device. Pick one in the list above.");
+            ImGui::TextWrapped("Choose a device from the Player %u list above.", port + 1);
         }
     } else {
         ImGui::TextUnformatted("Ready to play.");
@@ -2093,6 +2116,11 @@ void ApplyInputBlockState() {
 
 void InitializeRuntimeSettings() noexcept {
     const auto& config = RuntimeConfigFile::Get();
+#if defined(_WIN32)
+    // Aurora separates touch from mouse. The SDL ImGui backend needs touch
+    // mouse events so a player can reach Controls even with no working pad.
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
+#endif
     g_shortcuts.Load(config.menuKey.value_or(SDL_SCANCODE_F10),config.menuButton.value_or(MKWiiMenu::StickChord));
     g_savedOpacity = g_menuOpacity = std::clamp(config.menuOpacity.value_or(86),0,100);
     PAD_HLE_SetRumbleEnabled(g_rumbleEnabled);
@@ -2132,9 +2160,17 @@ void HandleEvents(const AuroraEvent* events) noexcept {
     if (!events) {
         return;
     }
+#if defined(_WIN32)
+    bool controllersChanged = false;
+    bool controllerArrived = false;
+#endif
     for (const AuroraEvent* ev = events; ev->type != AURORA_NONE; ++ev) {
         if (ev->type == AURORA_CONTROLLER_ADDED || ev->type == AURORA_CONTROLLER_REMOVED) {
             g_configuredControllerIndices.fill(std::numeric_limits<int32_t>::min());
+#if defined(_WIN32)
+            controllersChanged = true;
+            controllerArrived |= ev->type == AURORA_CONTROLLER_ADDED;
+#endif
         }
         if (ev->type != AURORA_SDL_EVENT) {
             continue;
@@ -2220,6 +2256,17 @@ void HandleEvents(const AuroraEvent* events) noexcept {
             g_lastMouseActivity = Clock::now();
         }
     }
+#if defined(_WIN32)
+    g_xinput.Refresh(controllersChanged);
+    if (controllerArrived) {
+        std::error_code error;
+        const auto preferences = RuntimeConfigFile::ApplicationDataDirectory() / "controller_ports.dat";
+        const bool saved = std::filesystem::exists(preferences, error);
+        if (WindowsGamepads::AssignSinglePad(saved || error || KeyboardActive(0) || Wiimote::Slot(0).attached)) {
+            RT_LOG(RT_TAG_CONFIG) << "Assigned the only connected gamepad to Player 1 for this session." << std::endl;
+        }
+    }
+#endif
 }
 
 void ReleaseControllers() noexcept {
@@ -2237,6 +2284,9 @@ void ReleaseControllers() noexcept {
     constexpr std::array<uint32_t, PAD_MAX_CONTROLLERS> stopAll{
         PAD_MOTOR_STOP_HARD, PAD_MOTOR_STOP_HARD, PAD_MOTOR_STOP_HARD, PAD_MOTOR_STOP_HARD};
     PADControlAllMotors(stopAll.data());
+#if defined(_WIN32)
+    g_xinput.Shutdown();
+#endif
     Wiimote::Shutdown();
     // SDL hands LED and rumble reports to its own HIDAPI sender thread rather
     // than writing them here, so without this the process dies before the

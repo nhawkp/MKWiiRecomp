@@ -34,12 +34,13 @@ internal sealed class SetupWindow : Form
         grid.Controls.Add(new Label { Text = profile.HasLegacyBuild ? "Update MKWiiRecomp" : "Set up MKWiiRecomp",
             Font = new Font(Font.FontFamily, 17, FontStyle.Bold), AutoSize = true }, 0, 0);
         grid.Controls.Add(new Label { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(3, 4, 3, 14),
-            Text = profile.HasLegacyBuild ? "Choose your NTSC-U disc once to update the native game and keep your existing saves."
+            Text = profile.HasLegacyBuild ? "Choose your NTSC-U disc once to update the game. Your saves and settings stay in place."
                 : "Choose your NTSC-U Mario Kart Wii disc (RMCE01). Allow about 20 GB on this drive for the one-time local build." }, 0, 1);
         state.Text = "Waiting for a disc image";
         grid.Controls.Add(state, 0, 2);
         grid.Controls.Add(progress, 0, 3);
         detail.Text = $"Game files\r\n{profile.Install}\r\n\r\nOffline saves\r\n{profile.Nand}";
+        if (profile.RecoveryMessage != null) detail.Text = profile.RecoveryMessage + "\r\n\r\n" + detail.Text;
         grid.Controls.Add(detail, 0, 4);
         var buttons = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         buttons.Controls.AddRange([choose, cancel, openLog]);

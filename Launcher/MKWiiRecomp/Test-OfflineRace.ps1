@@ -37,6 +37,9 @@ $first = Start-Process -FilePath $exe -WorkingDirectory $app -Wait -PassThru
 if ($first.ExitCode -ne 0) { throw "First launch exited with code $($first.ExitCode)." }
 $time1 = Read-Record 'Finishing time from the first run (m:ss.mmm)'
 $before = Read-SaveEvidence
+if (Test-Path -LiteralPath (Join-Path $profile 'Build\Base\MKWiiRecomp.exe')) {
+    $native = Join-Path $profile 'Build\Base\MKWiiRecomp.exe'
+}
 $build = Get-FileHash -LiteralPath $native
 $builtAt = (Get-Item -LiteralPath $native).LastWriteTimeUtc
 $logs = Join-Path $profile 'LauncherLogs'

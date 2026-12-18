@@ -95,6 +95,9 @@ try {
     $project = Join-Path $PSScriptRoot 'MKWiiRecomp.csproj'
     & dotnet publish $project -c Release -r win-x64 --self-contained true -o $published "-p:SetupPackageSha256=$backendHash" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
+    if ($TestNativeMenu) {
+        & (Join-Path $PSScriptRoot 'Tests\Test-QuiverProfile.ps1') -Player (Join-Path $published 'MKWiiRecomp.exe') -Scratch $stage
+    }
     Copy-Item -LiteralPath (Join-Path $published 'MKWiiRecomp.exe') -Destination $bundle
     $licenses = [IO.Directory]::CreateDirectory((Join-Path $bundle 'Licenses')).FullName
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'),(Join-Path $repo 'THIRD-PARTY-NOTICES.md') -Destination $licenses

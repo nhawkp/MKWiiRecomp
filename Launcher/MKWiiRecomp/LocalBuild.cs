@@ -43,6 +43,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
     {
         disc = Path.GetFullPath(disc);
         log.Write($"Installing the RMCE01 base game from {disc} into {profile.Install}.");
+        profile.Quiver?.BackUp(profile, log);
         if (!File.Exists(disc)) throw new FileNotFoundException("The selected disc image is missing.", disc);
         profile.CheckIsolation();
         var setup = Path.Combine(Tools, "WiiCompiled-Setup.exe");
@@ -112,6 +113,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         }
         profile.CheckIsolation();
         if (!profile.BaseIsInstalled()) throw new InvalidDataException("Setup returned success, but the RMCE01 executable or game data is missing.");
+        profile.Quiver?.BackUp(profile, log);
         progress.Report(new(100, "Ready to play."));
     }
 
@@ -136,6 +138,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         if (status != "current")
             throw new InvalidDataException($"The game needs repair. {checkDetail} Run MKWiiRecomp.exe --setup.");
         profile.CheckIsolation();
+        profile.Quiver?.BackUp(profile, log);
         log.Write($"Starting {profile.NativeGame} with private NAND {profile.Nand}.");
         var detail = new Queue<string>();
         int code = await RunAsync(profile.NativeGame, [], Path.GetDirectoryName(profile.NativeGame)!, log.Write, line =>
@@ -146,6 +149,7 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         }, false, CancellationToken.None, menuMode).ConfigureAwait(false);
         if (code != 0)
             throw new InvalidOperationException($"MKWiiRecomp exited with code {code}.\n{Tail(string.Join("\n", detail))}\n\nGame logs: {profile.RuntimeLogs}\nLauncher log: {log.FileName}\n\nFor a damaged build, run the launcher with --setup to rebuild using the same private NAND.");
+        profile.Quiver?.BackUp(profile, log);
         return code;
     }
 

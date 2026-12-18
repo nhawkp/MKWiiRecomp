@@ -20,6 +20,34 @@ Each player's extra binding starts unassigned. Select its current name to change
 
 Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
 
+## Windows handhelds
+
+The game uses the controller that Windows exposes. Start with the handheld in its gamepad mode. You can tap **Controls** on the title menu to check which device is assigned to **Player 1**.
+
+| Handheld | What to check |
+| --- | --- |
+| Lenovo Legion Go 8APU1 | Slide the right controller's FPS switch to **OFF**. Attach both controllers or detach both for a single XInput pad. Detaching only one puts the pair in dual DirectInput mode. Check controller firmware in Legion Space with both controllers attached. [Lenovo guide](https://download.lenovo.com/pccbbs/pubs/legion_go_8apu1/user_guide/en/index.html) · [Controller settings](https://support.lenovo.com/us/en/solutions/ht515677-introduction-to-legion-go-8apu1) |
+| ASUS ROG Ally / Ally X | In Command Center, enable **Embedded Controller** and select **Gamepad Mode** for the built-in controls. [ASUS support](https://rog.asus.com/support/faq/1050046/) |
+| MSI Claw | Open **Quick Settings → Control Mode → GamePad Mode**. [MSI guide](https://us.msi.com/Handheld/Claw-Guide) |
+
+If the game detects a single pad on a new profile, it uses Player 1 even if Windows assigned a higher slot. Saved player choices take priority. If **Player 1** shows **None**, **Keyboard and mouse**, or a different device, open the list and select your controller. It may be named **XInput Controller** or **Windows XInput**.
+
+When SDL finds no gamepads, MKWiiRecomp checks all four Windows XInput slots automatically. If the device appears but does not respond, try **Controls → Use Windows Raw Input** and restart the game. Recheck Player 1 because Windows may give the device a different name. To revert, clear the checkbox and restart. With the game closed you can also set `windows_raw_input = false` under `[controller]` in `OfflineData/UserData/Config.toml`.
+
+If input still fails, check whether the buttons respond in the Windows game controller panel (`joy.cpl`). Include the handheld model, controller mode, Player 1 device name, and whether the title menu or the race responds when reporting a problem. For a Legion Go, include the controller firmware versions shown in Legion Space.
+
+## Quiver updates and recovery
+
+1. Close the game and update the same entry in Quiver. If prompted, select your disc once to rebuild. Setup keeps the profile in `OfflineData\UserData`.
+2. In Quiver's **Saves** tab, use **Choose folder** to select that entire `UserData` folder and then **Back up now**. Older automatic detections can point to build files or miss settings. The folder for catalog maintainers is `app/OfflineData/UserData` on Windows.
+3. When switching from a GitHub entry to the catalog, keep the original installed until you verify your license and times. A new `MarioKartWii-MKWiiRecomp` installation looks for the sibling `MKWiiRecomp` Quiver installation in the same apps folder. It copies the profile once. Changes in the two copies are independent.
+
+Quiver installations marked with `.quiver-version` keep a recovery ZIP outside the installation. The launcher checks for changes before setup and play, after a successful rebuild and after a normal game exit. It keeps the current and previous copies under `%LOCALAPPDATA%\MKWiiRecomp\Quiver\<installation ID>`. Each ID is tied to one install path. Copies contain the private NAND, settings and mappings. Generated caches, logs, replacement textures and build files stay out. These copies stay on this PC after uninstall. Standalone copies remain portable.
+
+If `UserData` is missing, the launcher restores the matching `Profile.zip` first. A fresh catalog installation then checks the sibling GitHub profile or its recovery ZIP if needed. The launcher never merges profiles or replaces an existing `UserData` folder, including one restored through Quiver. A new Quiver setup stores its generated game in `OfflineData\Build` so Quiver can skip it during save discovery. Existing `OfflineData\Install` builds stay in place.
+
+**Before uninstalling a version older than 0.4.1 or changing libraries**, close the game and copy `OfflineData\UserData` somewhere safe. A new release cannot recover a profile that was already deleted without a backup. For manual recovery, close the game, move any current `UserData` folder somewhere safe, then copy the saved folder back or extract `Profile.zip` or `Previous.zip` directly into `OfflineData\UserData`. Check that `Config.toml` and `NAND` are inside that folder. Run setup again if the build location changed. Keep backups private.
+
 ## Saves and troubleshooting
 
 The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.

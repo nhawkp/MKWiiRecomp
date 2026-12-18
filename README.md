@@ -16,6 +16,14 @@ This is an independently maintained fork of **WiiCompiled by patchzyy and contri
 
 The package includes the build tools. Offline play creates its own writable NAND under `OfflineData/UserData`. Dolphin, Wheel Wizard and an imported NAND are optional to your wider setup and are unnecessary for this app. To back up your license, records and ghosts, close the game and copy the entire `OfflineData/UserData` folder.
 
+## Updating with Quiver Launcher
+
+Close the game and update the existing entry in Quiver. If setup asks for your disc, select it again to build the new version. Your licenses, times, ghosts, settings and controller mappings stay in `OfflineData/UserData`.
+
+Starting with 0.4.1, Quiver installs also keep a local recovery copy outside the app folder. A first install from the catalog can copy a profile from Quiver's older GitHub entry in the same library. An existing destination profile always takes priority. **Before removing an older version**, back up `OfflineData/UserData` yourself. Earlier builds did not make this recovery copy.
+
+In Quiver's **Saves** tab, use **Choose folder** to select `OfflineData/UserData` and then **Back up now**. Check the folder if Quiver previously found build files instead. [Recovery instructions and limitations](Launcher/MKWiiRecomp/README.md#quiver-updates-and-recovery)
+
 ## Game settings
 
 The title sequence plays behind a full-height, clear navigation rail. The bottom of the screen shows your current shortcuts until you choose **Play**. During play, the shortcuts open a top toolbar. **Graphics**, **Audio**, and **Controls** each open a full-size settings page.
@@ -33,6 +41,10 @@ In **Controls → Settings shortcut**, select the keyboard or controller binding
 To trick with a regular gamepad, open **Controls**, select your player, and choose **Trick button → Assign button**. Press a spare controller button or pull a trigger, then tap it as you leave a ramp. Each press acts like one upward Wii Remote flick. It also works for bike wheelies. The extra binding starts unassigned and is saved separately for each player. Your D-pad still handles directional tricks.
 
 A shortcut can use `--menu` to start with the title menu focused. For a direct cabinet launch, `--play` skips the title overlay and requires a completed setup. All modes use the same executable and saves. [Windows setup, recovery and build details](Launcher/MKWiiRecomp/README.md)
+
+## Windows handhelds
+
+Select Gamepad mode before starting. On the original Legion Go, switch FPS off and keep both controllers attached or both detached. In **Controls**, check the device shown for **Player 1**. If the pad appears but its buttons do nothing, try **Use Windows Raw Input**, then close and reopen the game. [Handheld setup and troubleshooting](Launcher/MKWiiRecomp/README.md#windows-handhelds)
 
 ## What is distributed
 
