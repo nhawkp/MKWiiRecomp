@@ -16,6 +16,14 @@ This is an independently maintained fork of **WiiCompiled by patchzyy and contri
 
 The package includes the build tools. Offline play creates its own writable NAND under `OfflineData/UserData`. Dolphin, Wheel Wizard and an imported NAND are optional to your wider setup and are unnecessary for this app. To back up your license, records and ghosts, close the game and copy the entire `OfflineData/UserData` folder.
 
+## Updating with Quiver Launcher
+
+Close the game and update the existing entry in Quiver. If setup asks for your disc, select it again to build the new version. Your licenses, times, ghosts, settings and controller mappings stay in `OfflineData/UserData`.
+
+Starting with 0.4.1, Quiver installs also keep a local recovery copy outside the app folder. A first install from the catalog can copy a profile from Quiver's older GitHub entry in the same library. An existing destination profile always takes priority. **Before removing an older version**, back up `OfflineData/UserData` yourself. Earlier builds did not make this recovery copy.
+
+In Quiver's **Saves** tab, use **Choose folder** to select `OfflineData/UserData` and then **Back up now**. Check the folder if Quiver previously found build files instead. [Recovery instructions and limitations](Launcher/MKWiiRecomp/README.md#quiver-updates-and-recovery)
+
 ## Game settings
 
 The title sequence plays behind a full-height, clear navigation rail. The bottom of the screen shows your current shortcuts until you choose **Play**. During play, the shortcuts open a top toolbar. **Graphics**, **Audio**, and **Controls** each open a full-size settings page.

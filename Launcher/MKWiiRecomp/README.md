@@ -36,6 +36,18 @@ When SDL finds no gamepads, MKWiiRecomp checks all four Windows XInput slots aut
 
 If input still fails, check whether the buttons respond in the Windows game controller panel (`joy.cpl`). Include the handheld model, controller mode, Player 1 device name, and whether the title menu or the race responds when reporting a problem. For a Legion Go, include the controller firmware versions shown in Legion Space.
 
+## Quiver updates and recovery
+
+1. Close the game and update the same entry in Quiver. If prompted, select your disc once to rebuild. Setup keeps the profile in `OfflineData\UserData`.
+2. In Quiver's **Saves** tab, use **Choose folder** to select that entire `UserData` folder and then **Back up now**. Older automatic detections can point to build files or miss settings. The folder for catalog maintainers is `app/OfflineData/UserData` on Windows.
+3. When switching from a GitHub entry to the catalog, keep the original installed until you verify your license and times. A new `MarioKartWii-MKWiiRecomp` installation looks for the sibling `MKWiiRecomp` Quiver installation in the same apps folder. It copies the profile once. Changes in the two copies are independent.
+
+Quiver installations marked with `.quiver-version` keep a recovery ZIP outside the installation. The launcher checks for changes before setup and play, after a successful rebuild and after a normal game exit. It keeps the current and previous copies under `%LOCALAPPDATA%\MKWiiRecomp\Quiver\<installation ID>`. Each ID is tied to one install path. Copies contain the private NAND, settings and mappings. Generated caches, logs, replacement textures and build files stay out. These copies stay on this PC after uninstall. Standalone copies remain portable.
+
+If `UserData` is missing, the launcher restores the matching `Profile.zip` first. A fresh catalog installation then checks the sibling GitHub profile or its recovery ZIP if needed. The launcher never merges profiles or replaces an existing `UserData` folder, including one restored through Quiver. A new Quiver setup stores its generated game in `OfflineData\Build` so Quiver can skip it during save discovery. Existing `OfflineData\Install` builds stay in place.
+
+**Before uninstalling a version older than 0.4.1 or changing libraries**, close the game and copy `OfflineData\UserData` somewhere safe. A new release cannot recover a profile that was already deleted without a backup. For manual recovery, close the game, move any current `UserData` folder somewhere safe, then copy the saved folder back or extract `Profile.zip` or `Previous.zip` directly into `OfflineData\UserData`. Check that `Config.toml` and `NAND` are inside that folder. Run setup again if the build location changed. Keep backups private.
+
 ## Saves and troubleshooting
 
 The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.

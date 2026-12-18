@@ -11,7 +11,9 @@ internal sealed class OfflineProfile : IDisposable
     private readonly FileStream session;
 
     public string Root { get; }
-    public string Install => Path.Combine(Root, "Install");
+    public string Install { get; }
+    public QuiverProfile? Quiver { get; }
+    public string? RecoveryMessage { get; }
     public string UserData => Path.Combine(Root, PortableRoot.UserDataDirectoryName);
     public string Nand => Path.Combine(UserData, "NAND");
     public string Temp => Path.Combine(Root, "Temp");
@@ -35,6 +37,13 @@ internal sealed class OfflineProfile : IDisposable
     public OfflineProfile(string appDirectory, bool allowCreate)
     {
         Root = Path.Combine(appDirectory, "OfflineData");
+        if (File.Exists(Path.Combine(appDirectory, ".quiver-version")))
+            Quiver = new QuiverProfile(appDirectory);
+        // Quiver excludes Build from automatic save discovery. Keep every existing
+        // installation at its original path, even when launched outside Quiver.
+        var install = Path.Combine(Root, "Install");
+        var build = Path.Combine(Root, "Build");
+        Install = !Directory.Exists(install) && (Quiver != null || Directory.Exists(build)) ? build : install;
         if (!Directory.Exists(Root))
         {
             if (!allowCreate) throw SetupRequired();
@@ -43,7 +52,16 @@ internal sealed class OfflineProfile : IDisposable
         RejectLink(Root);
         var owner = Path.Combine(Root, OwnerFile);
         RejectLink(owner);
-        if (!File.Exists(owner) || File.ReadAllText(owner) != Identity)
+        // A Quiver restore of just UserData can arrive before the first launch.
+        // Never claim an unrelated directory or replace an existing ownership marker.
+        if (Quiver != null && allowCreate && !File.Exists(owner) && Directory.Exists(UserData) &&
+            Directory.EnumerateFileSystemEntries(Root).All(p => p.Equals(UserData, StringComparison.OrdinalIgnoreCase)) &&
+            QuiverProfile.IsRestoredProfile(UserData))
+        {
+            using var writer = new StreamWriter(new FileStream(owner, FileMode.CreateNew, FileAccess.Write, FileShare.None));
+            writer.Write(Identity);
+        }
+        if (!IsOwned(Root))
             throw new IOException($"The existing folder is not owned by this launcher. Extract the app into a different writable folder.\n\n{Root}");
 
         var lockPath = Path.Combine(Root, "session.lock");
@@ -58,11 +76,17 @@ internal sealed class OfflineProfile : IDisposable
             RejectLink(marker);
             // Re-establish our own marker before the backend can resolve its config.
             if (!File.Exists(marker)) File.WriteAllText(marker, "MKWiiRecomp\n");
-            foreach (var dir in new[] { UserData, Nand, Logs, Temp })
+            foreach (var dir in new[] { Logs, Temp })
             {
                 RejectLink(dir);
                 Directory.CreateDirectory(dir);
             }
+            RejectLink(UserData);
+            if (Quiver != null && !Directory.Exists(UserData))
+                RecoveryMessage = Quiver.Restore(this);
+            Directory.CreateDirectory(UserData);
+            RejectLink(Nand);
+            Directory.CreateDirectory(Nand);
             CheckIsolation();
         }
         catch { session.Dispose(); throw; }
@@ -106,7 +130,15 @@ internal sealed class OfflineProfile : IDisposable
         probe.WriteByte(1);
     }
 
-    private static void RejectLink(string path)
+    internal static bool IsOwned(string root)
+    {
+        RejectLink(root);
+        var owner = Path.Combine(root, OwnerFile);
+        RejectLink(owner);
+        return File.Exists(owner) && File.ReadAllText(owner) == Identity;
+    }
+
+    internal static void RejectLink(string path)
     {
         try
         {
