@@ -6,6 +6,7 @@ on:
       - 'Launcher/MKWiiRecomp/**'
       - 'Launcher/LocalBuild.ps1'
       - 'Launcher/WiiCompiled.Setup.Common/**'
+      - 'Launcher/WiiCompiled.Setup.Windows/**'
       - 'runtime/src/main.cpp'
       - 'runtime/include/windows_gamepads.h'
       - 'runtime/src/settings_overlay.cpp'
@@ -17,6 +18,7 @@ on:
       - 'runtime/src/product/base_product.cpp'
       - 'runtime/cmake/PublicProducts.cmake'
       - 'runtime/resources/WiiCompiled.rc'
+      - 'runtime/resources/MKWiiRecompVersion.h'
       - 'runtime/resources/MKWiiRecomp.ico'
       - '.github/workflows/mkwii-recomp-windows.yml'
 permissions:
