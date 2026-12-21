@@ -12,6 +12,7 @@ internal static class ConsoleCommands
         Console.Out.WriteLine();
         Console.Out.WriteLine("Commands:");
         Console.Out.WriteLine("  --silent --game <image> --install-dir <dir> [--retro-dir <folder>] [--portable]");
+        Console.Out.WriteLine("  --update-installed --portable --install-dir <dir> [--progress-json]");
         Console.Out.WriteLine("  --verify-inputs --game <image> [--retro-dir <folder>]");
         Console.Out.WriteLine("  --check-products [--install-dir <dir>] [--retro-dir <folder>] [--progress-json]");
         Console.Out.WriteLine("  --repair-products --install-dir <dir> --retro-dir <folder> " +
@@ -199,7 +200,7 @@ internal static class ConsoleCommands
             var engine = new InstallerEngine(reporter);
             await engine.InstallAsync(new InstallOptions
             {
-                GamePath = command.GamePath!,
+                GamePath = command.GamePath,
                 RetroDirectoryPath = command.RetroDirectoryPath,
                 RetroWfcPayloadMode = command.RetroWfcPayloadMode,
                 InstallDirectory = installDirectory,
@@ -207,6 +208,14 @@ internal static class ConsoleCommands
             }, cancellationToken);
             ndjson?.Success(installDirectory);
             return 0;
+        }
+        catch (DiscRequiredException ex)
+        {
+            // A caller may offer disc repair only for this result. Compiler, tool
+            // integrity and storage failures must keep their own diagnostics.
+            ndjson?.Failure(ex.Message);
+            Console.Error.WriteLine(ex.Message);
+            return 3;
         }
         catch (Exception ex) when (ndjson is not null)
         {

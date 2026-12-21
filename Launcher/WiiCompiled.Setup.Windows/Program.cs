@@ -65,12 +65,12 @@ internal static class Program
                     command.Mode == AppMode.LaunchBase ? BuildProfile.Base : BuildProfile.RetroRewind)
                     .GetAwaiter().GetResult();
 
-            if (command.Mode is AppMode.SilentInstall or AppMode.RepairProducts)
+            if (command.Mode is AppMode.SilentInstall or AppMode.UpdateInstalled or AppMode.RepairProducts)
             {
                 // CPUs without x86-64-v3 get an x86-64-v2 build.
                 HostCpuRequirement.EnsureSupported(X86CpuProfile.V2);
                 using var cancellationSignal = CancellationSignal.ObserveEnvironment();
-                return command.Mode == AppMode.SilentInstall
+                return command.Mode is AppMode.SilentInstall or AppMode.UpdateInstalled
                     ? ConsoleCommands.Install(command, cancellationSignal.Token).GetAwaiter().GetResult()
                     : ConsoleCommands.RepairProducts(command, cancellationSignal.Token)
                         .GetAwaiter().GetResult();

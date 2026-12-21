@@ -88,6 +88,8 @@ try {
     Copy-DiscToolAndLicenses $upstream $stage $bundle
     & (Join-Path $PSScriptRoot 'Build-OfflineToolkit.ps1') -UpstreamSetup $upstream -OutputFile $backend -ScratchDirectory $stage -PayloadZip (Join-Path $stage 'upstream-payload.zip') -SourceRoot $repo
     if ($TestNativeMenu) {
+        & $backend --self-test
+        if ($LASTEXITCODE -ne 0) { throw "Installer tests failed (exit $LASTEXITCODE)." }
         & (Join-Path $PSScriptRoot 'Test-NativeMenu.ps1') -PayloadRoot (Join-Path $stage 'payload-tree') -OutputDirectory $stage
     }
     $backendHash = (Get-FileHash -LiteralPath $backend -Algorithm SHA256).Hash
@@ -97,6 +99,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE." }
     if ($TestNativeMenu) {
         & (Join-Path $PSScriptRoot 'Tests\Test-QuiverProfile.ps1') -Player (Join-Path $published 'MKWiiRecomp.exe') -Scratch $stage
+        & (Join-Path $PSScriptRoot 'Tests\Test-InstalledUpdate.ps1') -Player (Join-Path $published 'MKWiiRecomp.exe') -Setup $backend -Scratch $stage
     }
     Copy-Item -LiteralPath (Join-Path $published 'MKWiiRecomp.exe') -Destination $bundle
     $licenses = [IO.Directory]::CreateDirectory((Join-Path $bundle 'Licenses')).FullName

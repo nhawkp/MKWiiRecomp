@@ -12,7 +12,8 @@ internal enum RetroWfcPayloadMode
 
 internal sealed class InstallOptions
 {
-    public required string GamePath { get; init; }
+    // Only --update-installed can omit the image. That mode cannot extract a disc.
+    public required string? GamePath { get; init; }
 
     /// <summary>
     /// The canonical Retro Rewind installation Wheel Wizard owns. Its resolved path is recorded as

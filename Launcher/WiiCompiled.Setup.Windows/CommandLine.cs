@@ -4,6 +4,7 @@ internal enum AppMode
 {
     Help,
     SilentInstall,
+    UpdateInstalled,
     VerifyInputs,
     Uninstall,
     SilentUninstall,
@@ -60,6 +61,7 @@ internal sealed class CommandLine
             {
                 case "--version": result.Mode = AppMode.Version; break;
                 case "--silent": result.Mode = AppMode.SilentInstall; break;
+                case "--update-installed": result.Mode = AppMode.UpdateInstalled; break;
                 case "--verify-inputs": result.Mode = AppMode.VerifyInputs; break;
                 case "--uninstall": result.Mode = AppMode.Uninstall; break;
                 case "--silent-uninstall": result.Mode = AppMode.SilentUninstall; result.Quiet = true; break;
@@ -105,6 +107,11 @@ internal sealed class CommandLine
             AcceptsProgressJson = true, AcceptsGame = true, RequiresGame = true,
             AcceptsRetroDirectory = true, AcceptsPayloadMode = true,
             AcceptsPortable = true
+        },
+        [AppMode.UpdateInstalled] = new ModeRules
+        {
+            Flag = "--update-installed", AcceptsProgressJson = true,
+            RequiresInstallDirectory = true, AcceptsPortable = true
         },
         [AppMode.VerifyInputs] = new ModeRules
         {
@@ -154,6 +161,8 @@ internal sealed class CommandLine
         Reject(ProgressJson && !rules.AcceptsProgressJson, "--progress-json");
         Reject(PayloadRootPath is not null && !rules.RequiresPayloadRoot, "--payload-root");
         Reject(Portable && !rules.AcceptsPortable, "--portable");
+        if (Mode == AppMode.UpdateInstalled && !Portable)
+            throw new ArgumentException("--update-installed requires --portable.");
         Reject(RetroWfcPayloadMode != RetroWfcPayloadMode.NotApplicable && !rules.AcceptsPayloadMode,
             "A Retro-WFC payload option");
 

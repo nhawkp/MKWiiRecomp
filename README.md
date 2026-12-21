@@ -18,7 +18,11 @@ The package includes the build tools. Offline play creates its own writable NAND
 
 ## Updating with Quiver Launcher
 
-Close the game and update the existing entry in Quiver. If setup asks for your disc, select it again to build the new version. Your licenses, times, ghosts, settings and controller mappings stay in `OfflineData/UserData`.
+**Update the existing entry in Quiver and press Play.** Starting with 0.4.2, MKWiiRecomp checks the game files already on your PC and rebuilds automatically when needed. The first launch after an update can take a few minutes. Your licenses, times, ghosts, settings and controller mappings stay in `OfflineData/UserData`.
+
+You can update directly from 0.4.0. If 0.4.1 is waiting for a disc, close that window and install 0.4.2 over the same folder. For standalone installs, extract the complete new ZIP over the existing copy. Keep `OfflineData` in place.
+
+A new install, a restore containing only saves, or missing or invalid game files still require your own RMCE01 disc. If the update stops for another reason, open the log, correct the problem and choose **Retry update**.
 
 Starting with 0.4.1, Quiver installs also keep a local recovery copy outside the app folder. A first install from the catalog can copy a profile from Quiver's older GitHub entry in the same library. An existing destination profile always takes priority. **Before removing an older version**, back up `OfflineData/UserData` yourself. Earlier builds did not make this recovery copy.
 

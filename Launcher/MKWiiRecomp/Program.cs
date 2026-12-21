@@ -8,28 +8,32 @@ internal static class Program
         bool playOnly = args is ["--play"];
         bool openMenu = args is ["--menu"];
         bool forceSetup = args is ["--setup"];
+        bool updateOnly = args is ["--update"];
         bool installOnly = args is ["--install", _];
         string? currentLog = null;
         try
         {
             ApplicationConfiguration.Initialize();
-            if (args.Length != 0 && !playOnly && !openMenu && !forceSetup && !installOnly)
-                throw new ArgumentException("Open MKWiiRecomp.exe for setup or play. Use --menu for game settings, --play to require an existing build, --setup to rebuild, or --install followed by a disc path for unattended setup.");
+            if (args.Length != 0 && !playOnly && !openMenu && !forceSetup && !installOnly && !updateOnly)
+                throw new ArgumentException("Open MKWiiRecomp.exe for setup or play. Use --menu for game settings, --play to require an existing installation, --update to refresh it, --setup to rebuild, or --install followed by a disc path for unattended setup.");
             var folder = Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory);
-            using var profile = new OfflineProfile(folder, allowCreate: !playOnly);
+            using var profile = new OfflineProfile(folder, allowCreate: !playOnly && !updateOnly);
             var engine = new LocalBuild(profile, folder);
 
-            if (installOnly)
+            if (installOnly || updateOnly || playOnly)
             {
-                using var log = new RunLog(profile, "setup");
-                currentLog = log.FileName;
-                engine.InstallAsync(args[1], new ConsoleProgress(), log, CancellationToken.None).GetAwaiter().GetResult();
-                return 0;
+                if (installOnly || !profile.BaseIsInstalled())
+                {
+                    if (!installOnly && !profile.HasInstallation) throw OfflineProfile.SetupRequired();
+                    using var log = new RunLog(profile, installOnly ? "setup" : "update");
+                    currentLog = log.FileName;
+                    engine.BuildAsync(installOnly ? args[1] : null, new ConsoleProgress(), log, CancellationToken.None).GetAwaiter().GetResult();
+                }
+                if (!playOnly) return 0;
             }
-            if (forceSetup || !profile.BaseIsInstalled())
+            else if (forceSetup || !profile.BaseIsInstalled())
             {
-                if (playOnly) throw OfflineProfile.SetupRequired();
-                using var window = new SetupWindow(profile, engine);
+                using var window = new SetupWindow(profile, engine, updateInstalled: !forceSetup && profile.HasInstallation);
                 Application.Run(window);
                 if (!window.Built) return 0;
             }
@@ -44,7 +48,7 @@ internal static class Program
             if (currentLog != null && !message.Contains(currentLog, StringComparison.OrdinalIgnoreCase))
                 message += "\n\nLog: " + currentLog;
             Console.Error.WriteLine(message);
-            if (!installOnly && !playOnly)
+            if (!installOnly && !playOnly && !updateOnly)
                 MessageBox.Show(message, "MKWiiRecomp", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
