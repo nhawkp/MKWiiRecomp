@@ -2,6 +2,8 @@ using WiiCompiled.Setup.Common;
 
 namespace WiiCompiled.Setup.Windows;
 
+internal sealed class DiscRequiredException(string message) : Exception(message);
+
 internal sealed class InstallerEngine
 {
     private readonly IInstallReporter _reporter;
@@ -13,14 +15,16 @@ internal sealed class InstallerEngine
         var installDirectory = Path.GetFullPath(options.InstallDirectory);
         ValidateInstallDirectory(installDirectory);
 
-        InputValidation.ValidateExtension(options.GamePath);
+        if (options.GamePath != null) InputValidation.ValidateExtension(options.GamePath);
         var parent = Directory.GetParent(installDirectory)?.FullName
                      ?? throw new InvalidOperationException("The installation directory has no parent.");
+        var existing = new Installation(installDirectory);
+        if (options.GamePath == null && (!options.Portable || options.HasRetroRewind ||
+            !File.Exists(Path.Combine(parent, PortableRoot.MarkerFileName)) || !existing.Exists))
+            throw new DiscRequiredException("No existing portable installation was found. Choose your RMCE01 disc.");
         Directory.CreateDirectory(parent);
 
         using var operationLock = InstallOperationLock.Acquire(installDirectory, _reporter);
-        var existing = new Installation(installDirectory);
-
         PortableInstallHealing.HealMovedInstall(existing, _reporter);
         // Capture this before publishing anything. An existing installation may be repaired or
         // updated by this invocation, but those operations must not recreate the user's shortcuts.
@@ -41,13 +45,25 @@ internal sealed class InstallerEngine
         var toolkit = InstalledLayout.Toolkit(staging);
         var workspace = InstalledLayout.Workspace(staging);
 
-        // The disc decides which release's inputs everything below expects, so it is identified
-        // before any reuse decision or toolkit extraction.
-        _reporter.Progress(InstallStages.Validate, "Checking the Wii disc image...", 1);
-        var nodTool = payload.ExtractDiscTool(Path.Combine(staging, "disc-tool"));
-        var header = await InputValidation.ReadDiscHeaderAsync(nodTool, options.GamePath,
-            cancellationToken);
-        var release = InputValidation.EnsureCompatibleDisc(header, manifest);
+        GameRelease release;
+        string? nodTool = null;
+        if (options.GamePath == null)
+        {
+            // Select the region from the trusted new payload. Never trust a digest
+            // supplied by the previous installation, or guess a region from its path.
+            _reporter.Progress(InstallStages.Validate, "Checking your installed RMCE01 game files...", 1);
+            release = manifest.SupportedReleases.Single(r => r.GameId == "RMCE01");
+        }
+        else
+        {
+            _reporter.Progress(InstallStages.Validate, "Checking the Wii disc image...", 1);
+            nodTool = payload.ExtractDiscTool(Path.Combine(staging, "disc-tool"));
+            var header = await InputValidation.ReadDiscHeaderAsync(nodTool, options.GamePath, cancellationToken);
+            release = InputValidation.EnsureCompatibleDisc(header, manifest);
+        }
+        var reusableGameAssets = FindReusableGameAssets(existing, release, updating: options.GamePath == null);
+        if (options.GamePath == null && reusableGameAssets == null)
+            throw new DiscRequiredException("Installed game files are missing or do not match a clean RMCE01 disc. Choose your disc to repair them.");
         var canonicalRetroRoot = options.RetroDirectoryPath is null
             ? null
             : RetroRewindSource.ResolveRetroRewind6(options.RetroDirectoryPath);
@@ -72,8 +88,6 @@ internal sealed class InstallerEngine
         var installedToolkitPackageFingerprint = existing.IsPresent
             ? existing.ResolveToolkitPackageFingerprint()
             : "";
-        var reusableGameAssets = FindReusableGameAssets(existing, release);
-
         var sameToolkit = existing.IsPresent && reusableGameAssets is not null &&
                           installedToolkitFingerprint.Equals(candidateToolkitFingerprint,
                               StringComparison.Ordinal);
@@ -100,7 +114,11 @@ internal sealed class InstallerEngine
         // with the payload, so it runs while the payload is extracted instead of after it. That
         // needs the payload's staging reserved on top; when that does not fit, the payload is
         // staged first and the space actually left decides, so no install that fits is refused.
-        var needsDisc = !sameToolkit && reusableGameAssets is null;
+        var needsDisc = reusableGameAssets is null;
+        Task ExtractDisc(CancellationToken token) => ExtractGameAssetsAsync(
+            nodTool ?? throw new InvalidOperationException("No disc reader was selected."),
+            options.GamePath ?? throw new InvalidOperationException("No image was selected."),
+            Path.Combine(staging, "GameAssets"), release, token);
         if (!sameToolkit && hadRetro && retroCompileInputs is null)
         {
             throw new InvalidOperationException(
@@ -111,8 +129,7 @@ internal sealed class InstallerEngine
             needsExtractedDisc: true, needsLocalBuild: true, stillStaging: payloadStagingAllowance));
         using var discCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var discExtraction = concurrentDisc
-            ? ExtractGameAssetsAsync(nodTool, options.GamePath, Path.Combine(staging, "GameAssets"), release,
-                discCancellation.Token)
+            ? ExtractDisc(discCancellation.Token)
             : null;
         var discObserved = discExtraction is null;
         try
@@ -196,8 +213,7 @@ internal sealed class InstallerEngine
                 _reporter.Progress(InstallStages.ExtractDisc,
                     "Extracting the game disc. This is the longest preparation step...", 6);
                 discObserved = true;
-                await (discExtraction ?? ExtractGameAssetsAsync(nodTool, options.GamePath,
-                    Path.Combine(staging, "GameAssets"), release, cancellationToken));
+                await (discExtraction ?? ExtractDisc(cancellationToken));
             }
 
             await PublishToolkitAndReconcileProductsAsync(install, toolkitRefresh,
@@ -846,7 +862,7 @@ internal sealed class InstallerEngine
                 "Download the Retro-WFC payload, or explicitly skip the optional payload.");
     }
 
-    private string? FindReusableGameAssets(Installation existing, GameRelease release)
+    private string? FindReusableGameAssets(Installation existing, GameRelease release, bool updating)
     {
         var dataRoot = existing.GameDataDirectory;
         // No fst.bin simply means nothing was extracted here before; anything past that gate is an
@@ -858,10 +874,11 @@ internal sealed class InstallerEngine
             ValidateExtractedGame(dataRoot, release);
             return dataRoot;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        // A locked file or a disk error should offer a retry, not a new extraction.
+        catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or FileNotFoundException or DirectoryNotFoundException ||
+                                   (!updating && ex is IOException or UnauthorizedAccessException))
         {
-            _reporter.Diagnostic(
-                "The installed game assets cannot be reused; the disc will be extracted again: " + ex.Message);
+            _reporter.Diagnostic("The installed game assets cannot be reused: " + ex.Message);
             return null;
         }
     }
@@ -897,6 +914,7 @@ internal sealed class InstallerEngine
                 string.Join(", ", missing) + ".");
 
         var mismatches = new List<string>();
+        if (new FileInfo(fst).Length == 0) mismatches.Add("sys/fst.bin is empty");
         var discGameId = Installation.ReadDiscGameId(dataRoot);
         if (!discGameId.Equals(release.GameId, StringComparison.Ordinal))
             mismatches.Add($"sys/boot.bin names {discGameId}");

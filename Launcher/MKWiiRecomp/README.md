@@ -4,7 +4,7 @@ Extract the complete Windows x64 ZIP into a writable folder with about 20 GB fre
 
 ## Launch from any front end
 
-Double-click `MKWiiRecomp.exe` or point your front end at that same executable. No arguments are needed. The first run opens setup. Later runs start the game immediately, and the launcher stays running until the game exits.
+Double-click `MKWiiRecomp.exe` or point your front end at that same executable. No arguments are needed. The first run opens setup. Later runs use the local build, updating it when needed. The launcher stays running until the game exits.
 
 In LaunchBox or Big Box, add the executable as a Windows game with the emulator option turned off. A cabinet can optionally pass `--play` to exit with an error if setup is incomplete. Any front end can use this switch.
 
@@ -18,7 +18,15 @@ In **Controls → Settings shortcut**, choose the keyboard or controller binding
 
 Each player's extra binding starts unassigned. Select its current name to change it, choose **Clear mapping** to remove it, or press Escape to cancel. The setting travels in the portable profile's `UserData/Config.toml`, under `[controller]` as `trick_button_1` through `trick_button_4`. For example, `trick_button_1 = "left_shoulder"` assigns Player 1's left bumper. Choose a spare input since its existing game assignment will also work.
 
-Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README. When upgrading an older native build, point setup at your disc once to compile the updated interface. Your private profile stays in place.
+Both the entry point and the locally compiled game are named `MKWiiRecomp.exe`. Give your front end the one next to this README.
+
+## Updating an existing copy
+
+Close the game and extract the complete new ZIP over the same folder, or update the existing entry in Quiver. Keep `OfflineData`. If 0.4.1 is asking for the disc, close that window and update directly to 0.4.2. You can also upgrade straight from 0.4.0.
+
+On first launch, the updater checks the installed disc ID, file table and both game code hashes against the new package. A valid installation rebuilds automatically and starts the game. This can take a few minutes. If you cancel, reopen the app to try again. If the build stops, **Open log** shows details and **Retry update** starts another attempt.
+
+First-time setup, a restore with only your profile, or missing or invalid game files still require your RMCE01 disc. Use `--setup` for manual disc repair. Use `--update` to refresh an existing installation without opening the game. The `--play` option also updates an existing build when needed and skips the title menu. Both commands exit with an error if setup requires a disc.
 
 ## Windows handhelds
 
@@ -38,7 +46,7 @@ If input still fails, check whether the buttons respond in the Windows game cont
 
 ## Quiver updates and recovery
 
-1. Close the game and update the same entry in Quiver. If prompted, select your disc once to rebuild. Setup keeps the profile in `OfflineData\UserData`.
+1. Close the game, update the same entry in Quiver and choose **Play**. Setup keeps the profile in `OfflineData\UserData`.
 2. In Quiver's **Saves** tab, use **Choose folder** to select that entire `UserData` folder and then **Back up now**. Older automatic detections can point to build files or miss settings. The folder for catalog maintainers is `app/OfflineData/UserData` on Windows.
 3. When switching from a GitHub entry to the catalog, keep the original installed until you verify your license and times. A new `MarioKartWii-MKWiiRecomp` installation looks for the sibling `MKWiiRecomp` Quiver installation in the same apps folder. It copies the profile once. Changes in the two copies are independent.
 
@@ -50,11 +58,11 @@ If `UserData` is missing, the launcher restores the matching `Profile.zip` first
 
 ## Saves and troubleshooting
 
-The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. For an interrupted build, reopen the launcher and select the disc again. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.
+The app owns the `OfflineData` folder alongside its executable. Its portable marker keeps configuration and the runtime's managed NAND under `OfflineData\UserData`. For RMCE01 the game writes `OfflineData\UserData\NAND\title\00010004\524d4345\data\rksys.dat`. Back up the entire `OfflineData\UserData` folder to retain the profile. Close the game before moving the complete app folder. After an interrupted build, reopen the launcher. If setup still needs the disc, it will ask for it. To repair a damaged install, run `MKWiiRecomp.exe --setup`. Rebuilds keep the private NAND. Launcher logs are under `OfflineData\LauncherLogs`, and game logs are under `OfflineData\UserData\Logs`.
 
 ## Build the Windows package
 
-From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64 environment, run `./Package.ps1`. The script downloads the pinned upstream setup, verifies its SHA-256, bundles the disc reader and its runtimes from that release, and creates `dist\MKWiiRecomp-win-x64.zip`. To reuse a downloaded copy, run `./Package.ps1 -SetupFile 'F:\Downloads\WiiCompiled-Setup.exe'`. Only the packaging machine needs the SDK. Disc images, extracted game assets, native game executables generated from a disc, and user profiles do not belong in the distribution.
+From this folder in a WiiCompiled checkout with the .NET 8 SDK and a Windows x64 environment, run `./Package.ps1`. The script verifies the pinned upstream setup by SHA-256, builds the Windows installer host and launcher from this checkout, and bundles the upstream toolkit with the fork's runtime changes. It validates the embedded inventory and creates `dist\MKWiiRecomp-win-x64.zip`. To reuse a downloaded copy, run `./Package.ps1 -SetupFile 'F:\Downloads\WiiCompiled-Setup.exe'`. Only the packaging machine needs the SDK. Disc images, extracted game assets, native game executables generated from a disc, and user profiles do not belong in the distribution.
 
 ## Race and save acceptance test
 
@@ -68,4 +76,4 @@ Choose your own RMCE01 disc, finish a Luigi Circuit Time Trial, note the time, a
 
 ## Source and credits
 
-MKWiiRecomp is an independently maintained GPL v3 fork. Patchzyy and the WiiCompiled contributors wrote the PowerPC translator, runtime and toolchain. This fork supplies the Windows launcher, native menu and project mark. The GitHub Actions run that produced a ZIP links to its exact source commit. The package includes the license texts under `Licenses`. [MKWiiRecomp source](https://github.com/nhawkp/MKWiiRecomp) · [Third-party credits](https://github.com/nhawkp/MKWiiRecomp/blob/main/THIRD-PARTY-NOTICES.md) · [Upstream WiiCompiled 0.9.6](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)
+MKWiiRecomp is an independently maintained GPL v3 fork. Patchzyy and the WiiCompiled contributors wrote the PowerPC translator, runtime and toolchain. This fork supplies the Windows launcher, native menu and project mark. Each release tag identifies the source used to build that version. The package includes the license texts under `Licenses`. [MKWiiRecomp source](https://github.com/nhawkp/MKWiiRecomp) · [Third-party credits](https://github.com/nhawkp/MKWiiRecomp/blob/main/THIRD-PARTY-NOTICES.md) · [Upstream WiiCompiled 0.9.6](https://github.com/patchzyy/Wiicompiled/releases/tag/v0.9.6)

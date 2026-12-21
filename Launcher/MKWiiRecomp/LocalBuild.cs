@@ -7,6 +7,7 @@ using WiiCompiled.Setup.Common;
 
 namespace MKWiiRecomp;
 
+internal sealed class DiscRequiredException(string message) : Exception(message);
 internal sealed record BuildStep(int Percent, string Message);
 
 internal sealed class RunLog : IDisposable
@@ -39,16 +40,17 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
         .GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "SetupPackageSha256")?.Value;
     private string Tools => Path.Combine(appDirectory, "Tools");
 
-    public async Task InstallAsync(string disc, IProgress<BuildStep> progress, RunLog log, CancellationToken token)
+    // A null disc requests an update from the validated local extraction.
+    public async Task BuildAsync(string? disc, IProgress<BuildStep> progress, RunLog log, CancellationToken token)
     {
-        disc = Path.GetFullPath(disc);
-        log.Write($"Installing the RMCE01 base game from {disc} into {profile.Install}.");
+        if (disc != null) disc = Path.GetFullPath(disc);
+        log.Write(disc == null ? $"Updating from installed RMCE01 files in {profile.Install}."
+            : $"Installing the RMCE01 base game from {disc} into {profile.Install}.");
         profile.Quiver?.BackUp(profile, log);
-        if (!File.Exists(disc)) throw new FileNotFoundException("The selected disc image is missing.", disc);
+        if (disc != null && !File.Exists(disc)) throw new FileNotFoundException("The selected disc image is missing.", disc);
         profile.CheckIsolation();
         var setup = Path.Combine(Tools, "WiiCompiled-Setup.exe");
-        var nod = Path.Combine(Tools, "Disc", "nodtool.exe");
-        if (!File.Exists(setup) || !File.Exists(nod))
+        if (!File.Exists(setup))
             throw new FileNotFoundException("The setup tools are missing. Extract the complete Windows ZIP alongside the launcher.");
         progress.Report(new(0, "Checking the setup package…"));
         await using (var input = File.OpenRead(setup))
@@ -58,18 +60,23 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
                 throw new InvalidDataException("The build tools do not match this version of MKWiiRecomp. Extract the complete Windows ZIP into a fresh folder.");
         }
 
-        progress.Report(new(0, "Reading the disc ID…"));
-        var info = new StringBuilder();
-        var detail = new StringBuilder();
-        int code = await RunAsync(nod, ["info", disc], Path.GetDirectoryName(nod)!, line =>
+        if (disc != null)
         {
-            log.Write(line);
-            info.AppendLine(line);
-        }, line => { log.Write(line); detail.AppendLine(line); }, false, token).ConfigureAwait(false);
-        if (code != 0) throw new InvalidDataException($"Could not read the disc image (nodtool exit {code}). {Tail(detail.ToString())}");
-        string id = NodToolInfoParser.Parse(info.ToString()).GameId;
-        if (!string.Equals(id, "RMCE01", StringComparison.Ordinal))
-            throw new InvalidDataException($"This disc reports {id}. Choose the NTSC-U base game, RMCE01.");
+            var nod = Path.Combine(Tools, "Disc", "nodtool.exe");
+            if (!File.Exists(nod)) throw new FileNotFoundException("The disc reader is missing. Extract the complete Windows ZIP.");
+            progress.Report(new(0, "Reading the disc ID…"));
+            var info = new StringBuilder();
+            var detail = new StringBuilder();
+            int readResult = await RunAsync(nod, ["info", disc], Path.GetDirectoryName(nod)!, line =>
+            {
+                log.Write(line);
+                info.AppendLine(line);
+            }, line => { log.Write(line); detail.AppendLine(line); }, false, token).ConfigureAwait(false);
+            if (readResult != 0) throw new InvalidDataException($"Could not read the disc image (nodtool exit {readResult}). {Tail(detail.ToString())}");
+            string id = NodToolInfoParser.Parse(info.ToString()).GameId;
+            if (!string.Equals(id, "RMCE01", StringComparison.Ordinal))
+                throw new InvalidDataException($"This disc reports {id}. Choose the NTSC-U base game, RMCE01.");
+        }
 
         bool succeeded = false;
         string? error = null;
@@ -103,8 +110,12 @@ internal sealed class LocalBuild(OfflineProfile profile, string appDirectory)
             lastErrors.Enqueue(line);
         }
 
-        code = await RunAsync(setup, ["--silent", "--game", disc, "--install-dir", profile.Install,
+        string[] source = disc == null ? ["--update-installed"] : ["--silent", "--game", disc];
+        int code = await RunAsync(setup, [.. source, "--install-dir", profile.Install,
             "--portable", "--progress-json"], Tools, Output, Error, true, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        if (disc == null && code == 3)
+            throw new DiscRequiredException(error ?? "Choose your RMCE01 disc to repair the installed files.");
         if (code != 0 || !succeeded)
         {
             var summary = error ?? $"Setup exited with code {code} without reporting success.";

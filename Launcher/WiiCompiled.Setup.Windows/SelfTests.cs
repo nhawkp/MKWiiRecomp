@@ -511,6 +511,14 @@ internal static partial class SelfTests
         var version = CommandLine.Parse(["--version"]);
         if (version.Mode != AppMode.Version) throw new Exception("--version was not recognised.");
 
+        var update = CommandLine.Parse(["--update-installed", "--portable", "--install-dir", "Install", "--progress-json"]);
+        if (update.Mode != AppMode.UpdateInstalled || !update.Portable || !update.ProgressJson || update.GamePath != null)
+            throw new Exception("Installed update must not select a disc.");
+        Rejects("Update without a portable root", "--update-installed", "--install-dir", "Install");
+        Rejects("Update without a destination", "--update-installed", "--portable");
+        Rejects("Update with a disc", "--update-installed", "--portable", "--install-dir", "Install", "--game", "game.iso");
+        Rejects("Fresh setup without a disc", "--silent", "--portable", "--install-dir", "Install");
+
         var silent = CommandLine.Parse([
             "--silent", "--game", "game.iso", "--install-dir", "C:\\Games\\MKW",
             "--progress-json", "--retro-dir", "D:\\RetroRewind", "--skip-retro-wfc-payload"

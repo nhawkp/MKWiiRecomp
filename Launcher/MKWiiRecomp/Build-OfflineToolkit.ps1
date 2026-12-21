@@ -36,10 +36,17 @@ $overrides = [ordered]@{
     'BuildWorkspace/runtime/src/controller_mapping_wizard.cpp' = 'runtime/src/controller_mapping_wizard.cpp'
     'BuildWorkspace/runtime/cmake/PublicProducts.cmake' = 'runtime/cmake/PublicProducts.cmake'
     'BuildWorkspace/runtime/resources/WiiCompiled.rc' = 'runtime/resources/WiiCompiled.rc'
+    'BuildWorkspace/runtime/resources/MKWiiRecompVersion.h' = 'runtime/resources/MKWiiRecompVersion.h'
     'BuildWorkspace/runtime/resources/MKWiiRecomp.ico' = 'runtime/resources/MKWiiRecomp.ico'
 }
 foreach ($name in $overrides.Keys) {
     Copy-Item -LiteralPath (Join-Path $SourceRoot $overrides[$name]) -Destination (Join-Path $tree $name) -Force
+}
+$version = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'MKWiiRecomp.csproj') -Raw)).Project.PropertyGroup.Version
+$header = Get-Content -LiteralPath (Join-Path $tree 'BuildWorkspace/runtime/resources/MKWiiRecompVersion.h')
+if ($header -cnotcontains ('#define MKWIIRECOMP_VERSION ' + $version.Replace('.', ',') + ',0') -or
+    $header -cnotcontains ('#define MKWIIRECOMP_VERSION_TEXT "' + $version + '\0"')) {
+    throw "The launcher's version ($version) and the native game version must match."
 }
 
 # The release's own packager computes the new inventory, including per-region
@@ -75,26 +82,21 @@ try {
     & (Join-Path $PSScriptRoot 'Test-DistributionContents.ps1') -Entries @($archive.Entries.FullName) -Toolkit
 } finally { $archive.Dispose() }
 
-$original = [IO.File]::OpenRead($UpstreamSetup)
-$reader = [IO.BinaryReader]::new($original)
+# Compile the installer front end from this checkout so updates can use the
+# validated extraction. The payload (including its installed --check-products
+# helper) still comes from the hash-pinned upstream package.
+$hostDirectory = Join-Path $ScratchDirectory 'installer-host'
+$hostProject = Join-Path $SourceRoot 'Launcher\WiiCompiled.Setup.Windows\WiiCompiled.Setup.Windows.csproj'
+& dotnet publish $hostProject -c Release -r win-x64 --self-contained true -o $hostDirectory -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+if ($LASTEXITCODE -ne 0) { throw "Installer build failed (exit $LASTEXITCODE)." }
+$installerHost = Join-Path $hostDirectory 'WiiCompiled.Setup.exe'
+$original = [IO.File]::OpenRead($installerHost)
 try {
-    $original.Position = $original.Length - 24
-    $magic = $reader.ReadBytes(8)
-    $prefixSize = $reader.ReadInt64()
-    $oldSize = $reader.ReadInt64()
-    if ([Text.Encoding]::ASCII.GetString($magic) -ne 'MKWCPAY1' -or $prefixSize -le 0 -or
-        $prefixSize + $oldSize -ne $original.Length - 24) { throw 'Invalid release payload footer.' }
-    $original.Position = 0
+    $magic = [Text.Encoding]::ASCII.GetBytes('MKWCPAY1')
+    $prefixSize = $original.Length
     $out = [IO.File]::Open($OutputFile, [IO.FileMode]::CreateNew)
     try {
-        $buffer = New-Object byte[] 1048576
-        $remaining = $prefixSize
-        while ($remaining -gt 0) {
-            $n = $original.Read($buffer, 0, [int][Math]::Min([long]$buffer.Length, $remaining))
-            if ($n -eq 0) { throw 'Unexpected end of the release launcher.' }
-            $out.Write($buffer, 0, $n)
-            $remaining -= $n
-        }
+        $original.CopyTo($out)
         $payload = [IO.File]::OpenRead($PayloadZip)
         try {
             $payload.CopyTo($out)
@@ -103,6 +105,6 @@ try {
             $out.Write([BitConverter]::GetBytes([long]$payload.Length), 0, 8)
         } finally { $payload.Dispose() }
     } finally { $out.Dispose() }
-} finally { $reader.Dispose() }
+} finally { $original.Dispose() }
 & $OutputFile --verify-payload
 if ($LASTEXITCODE -ne 0) { throw "The assembled toolkit failed its release inventory check (exit $LASTEXITCODE)." }

@@ -22,7 +22,7 @@ internal sealed class OfflineProfile : IDisposable
     public string Helper => Path.Combine(Install, "WiiCompiled-Setup.exe");
     private string Base => Path.Combine(Install, "Base");
     public string NativeGame => Path.Combine(Base, "MKWiiRecomp.exe");
-    public bool HasLegacyBuild => File.Exists(Path.Combine(Base, "WiiCompiled.exe")) && !NativeIsCurrent();
+    public bool HasInstallation => File.Exists(Path.Combine(Install, "install-state.json"));
 
     private bool NativeIsCurrent()
     {
@@ -32,7 +32,8 @@ internal sealed class OfflineProfile : IDisposable
         return native.ProductName == "MKWiiRecomp" && native.ProductMajorPart == launcher.Major &&
                native.ProductMinorPart == launcher.Minor && native.ProductBuildPart == launcher.Build;
     }
-    private string Sys => Path.Combine(Install, "GameAssets", "DATA", "sys");
+    private string GameData => Path.Combine(Install, "GameAssets", "DATA");
+    private string Sys => Path.Combine(GameData, "sys");
 
     public OfflineProfile(string appDirectory, bool allowCreate)
     {
@@ -117,7 +118,10 @@ internal sealed class OfflineProfile : IDisposable
     public void CheckIsolation()
     {
         var config = Path.Combine(UserData, RuntimeConfiguration.ConfigFileName);
-        foreach (var path in new[] { UserData, Nand, config, Install, Base }) RejectLink(path);
+        foreach (var path in new[] { UserData, Nand, config, Install, Base, Path.Combine(Install, "install-state.json"),
+            Path.Combine(Install, "GameAssets"), GameData, Sys, Path.Combine(GameData, "files"),
+            Path.Combine(GameData, "files", "rel"), Path.Combine(Sys, "boot.bin"), Path.Combine(Sys, "fst.bin"),
+            Path.Combine(Sys, "main.dol"), Path.Combine(GameData, "files", "rel", "StaticR.rel") }) RejectLink(path);
         if (!string.Equals(PortableRoot.TryFind(Base), Root, StringComparison.OrdinalIgnoreCase) ||
             !string.Equals(RuntimeConfiguration.ResolveConfigPath(Install), config, StringComparison.OrdinalIgnoreCase))
             throw new IOException("The portable marker resolves outside this profile. Restore the extracted folder layout before launching.");
@@ -151,7 +155,7 @@ internal sealed class OfflineProfile : IDisposable
 
     public bool BaseIsInstalled()
     {
-        if (!File.Exists(Helper) || !File.Exists(Path.Combine(Install, "install-state.json")) ||
+        if (!File.Exists(Helper) || !HasInstallation ||
             !NativeIsCurrent() || !File.Exists(Path.Combine(Sys, "fst.bin"))) return false;
         var boot = Path.Combine(Sys, "boot.bin");
         if (!File.Exists(boot)) return false;
